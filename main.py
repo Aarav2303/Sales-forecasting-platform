@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import models
 from database import engine
-from routers import leads, company_analysis
+from routers import leads, company_analysis, crm
 
 # Create tables in PostgreSQL automatically on startup
 models.Base.metadata.create_all(bind=engine)
@@ -21,6 +21,7 @@ app.add_middleware(
 
 app.include_router(leads.router)
 app.include_router(company_analysis.router)
+app.include_router(crm.router)
 
 @app.get("/")
 def root():
