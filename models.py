@@ -69,3 +69,25 @@ class LeadScore(Base):
     priority: Mapped[str] = mapped_column(String(50), nullable=False)
     conversion_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+class CrmSyncLog(Base):
+    __tablename__ = "crm_sync_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("leads.id"), nullable=False, index=True)
+    crm_platform: Mapped[str] = mapped_column(String(100), default="Salesforce")
+    sync_status: Mapped[str] = mapped_column(String(100), nullable=False)
+    badge: Mapped[str] = mapped_column(String(50), default="Synced")
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ActivityLog(Base):
+    __tablename__ = "activity_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("leads.id"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    activity_type: Mapped[str] = mapped_column(String(100), default="crm_sync")
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
