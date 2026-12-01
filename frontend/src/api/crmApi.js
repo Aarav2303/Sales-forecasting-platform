@@ -16,3 +16,20 @@ export async function triggerCrmSync(leadId, payload = {}) {
   const response = await api.post(`/crm/sync/${leadId}`, payload, getAuthConfig());
   return response.data;
 }
+
+
+export async function fetchHubSpotConnection() {
+  return (await api.get("/crm/connection", getAuthConfig())).data;
+}
+
+export async function previewHubSpotContacts() {
+  return (await api.get("/crm/contacts/preview", getAuthConfig())).data;
+}
+
+export async function importHubSpotContacts() {
+  return (await api.post("/crm/sync/contacts", {}, getAuthConfig())).data;
+}
+
+export async function fetchHubSpotImportLogs() {
+  return (await api.get("/crm/logs", getAuthConfig())).data;
+}

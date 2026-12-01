@@ -1,18 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const API_BASE = "http://127.0.0.1:8000";
-
-const FALLBACK_LEADS = [
-  {
-    id: 101,
-    company_name: "TechCorp Solutions",
-    contact_person: "Rahul Sharma",
-    industry: "Enterprise Software",
-    email: "rahul@gmail.com",
-    status: "new",
-  },
-];
 
 function formatApiError(errData) {
   if (!errData) return "Failed to add lead.";
@@ -32,8 +21,9 @@ function formatApiError(errData) {
 
 function LeadsPage() {
   const navigate = useNavigate();
-  const [leads, setLeads] = useState(FALLBACK_LEADS);
-  const [usingFallback, setUsingFallback] = useState(true);
+  const [leads, setLeads] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const [companyName, setCompanyName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
@@ -52,19 +42,29 @@ function LeadsPage() {
   };
 
   useEffect(() => {
-    fetch(`${API_BASE}/leads/`, {
-      headers: getAuthHeaders(),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setLeads(data);
-          setUsingFallback(false);
+    const controller = new AbortController();
+
+    async function loadLeads() {
+      try {
+        const response = await fetch(`${API_BASE}/leads/`, {
+          headers: getAuthHeaders(),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("Unexpected response");
+        setLeads(data);
+      } catch {
+        if (!controller.signal.aborted) {
+          setLoadError("Could not load leads. Check that the backend is running, then refresh.");
         }
-      })
-      .catch(() => {
-        // Keeps FALLBACK_LEADS if backend is offline
-      });
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    loadLeads();
+    return () => controller.abort();
   }, []);
 
   const handleAddLead = async (e) => {
@@ -96,10 +96,7 @@ function LeadsPage() {
       }
 
       const createdLead = await res.json();
-      setLeads((prev) =>
-        usingFallback ? [createdLead] : [...prev, createdLead]
-      );
-      setUsingFallback(false);
+      setLeads((previous) => [...previous, createdLead]);
       setCompanyName("");
       setContactPerson("");
       setIndustry("");
@@ -124,93 +121,96 @@ function LeadsPage() {
   };
 
   return (
-    <div className="leads-page">
-      <h1>Leads</h1>
-      <p>Manage and track your potential customers.</p>
+    <main className="workspace-page leads-page">
+      <header className="page-heading">
+        <h1>Leads</h1>
+        <p>Manage your contacts and open a lead to start outreach.</p>
+      </header>
 
-      {/* Quick Add Lead Form */}
-      <form
-        onSubmit={handleAddLead}
-        style={{
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap",
-          alignItems: "center",
-          margin: "16px 0 24px",
-        }}
-      >
-        <input
-          type="text"
-          placeholder="Company Name *"
-          value={companyName}
-          onChange={(e) => setCompanyName(e.target.value)}
-          required
-        />
-        <input
-          type="text"
-          placeholder="Contact Person"
-          value={contactPerson}
-          onChange={(e) => setContactPerson(e.target.value)}
-        />
-        <input
-          type="text"
-          placeholder="Industry"
-          value={industry}
-          onChange={(e) => setIndustry(e.target.value)}
-        />
-        <input
-          type="email"
-          placeholder="Email Address *"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="new">New</option>
-          <option value="contacted">Contacted</option>
-          <option value="interested">Interested</option>
-        </select>
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Adding..." : "+ Add Lead"}
-        </button>
-      </form>
+      <section className="surface lead-entry" aria-labelledby="add-lead-title">
+        <h2 id="add-lead-title">Add a lead</h2>
+        <form className="lead-form" onSubmit={handleAddLead}>
+          <label>
+            Company
+            <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} required />
+          </label>
+          <label>
+            Contact
+            <input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} />
+          </label>
+          <label>
+            Industry
+            <input value={industry} onChange={(e) => setIndustry(e.target.value)} />
+          </label>
+          <label>
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </label>
+          <label>
+            Status
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="new">New</option>
+              <option value="contacted">Contacted</option>
+              <option value="interested">Interested</option>
+            </select>
+          </label>
+          <button className="button-primary" type="submit" disabled={loading || submitting}>
+            {submitting ? "Adding…" : "Add lead"}
+          </button>
+        </form>
+        {formError && <p className="field-error" role="alert">{formError}</p>}
+      </section>
 
-      {formError && (
-        <p style={{ color: "#DC2626", marginBottom: "12px" }}>{formError}</p>
-      )}
+      <section className="surface lead-directory" aria-labelledby="lead-directory-title">
+        <header className="section-heading">
+          <h2 id="lead-directory-title">Lead directory</h2>
+          {!loading && !loadError && (
+            <span className="count-label">{leads.length} {leads.length === 1 ? "lead" : "leads"}</span>
+          )}
+        </header>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Lead ID</th>
-            <th>Company</th>
-            <th>Contact</th>
-            <th>Industry</th>
-            <th>Email</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
+        {loading && <p className="directory-message" role="status">Loading leads…</p>}
+        {loadError && <p className="directory-message field-error" role="alert">{loadError}</p>}
+        {!loading && !loadError && leads.length === 0 && (
+          <p className="directory-message">No leads yet. Add a lead above or import contacts from HubSpot.</p>
+        )}
 
-        <tbody>
-          {leads.map((lead) => (
-            <tr key={lead.id}>
-              <td>{lead.id}</td>
-              <td>{lead.company_name || "—"}</td>
-              <td>{lead.contact_person || "—"}</td>
-              <td>{lead.industry || "—"}</td>
-              <td>{lead.email}</td>
-              <td>{lead.status}</td>
-              <td>
-                <button type="button" onClick={() => handleOpenOutreach(lead)}>
-                  Open Outreach
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        {leads.length > 0 && (
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Lead directory table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Lead ID</th>
+                  <th scope="col">Company</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Industry</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leads.map((lead) => (
+                  <tr key={lead.id}>
+                    <td className="lead-id">{lead.id}</td>
+                    <th scope="row">{lead.company_name || "—"}</th>
+                    <td>{lead.contact_person || "—"}</td>
+                    <td>{lead.industry || "—"}</td>
+                    <td className="lead-email">{lead.email}</td>
+                    <td><span className="lead-status">{lead.status}</span></td>
+                    <td>
+                      <button className="button-secondary" type="button" onClick={() => handleOpenOutreach(lead)}>
+                        Open outreach
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
 

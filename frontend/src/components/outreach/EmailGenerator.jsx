@@ -17,7 +17,6 @@ function EmailGenerator() {
   const [subject, setSubject] = useState("");
   const [charCount, setCharCount] = useState(0);
   const [wordCount, setWordCount] = useState(0);
-  const [darkMode, setDarkMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState("idle"); // "idle" | "saving" | "saved" | "error"
   const [statusMessage, setStatusMessage] = useState("");
@@ -324,7 +323,7 @@ ${editor.innerText}`;
   };
 
   return (
-    <div className={`email-page ${darkMode ? "dark-mode" : ""}`}>
+    <div className="email-page">
       <div className="email-generator">
         {/* Header */}
         <div className="email-header">
@@ -353,13 +352,6 @@ ${editor.innerText}`;
                 : "Email Draft"}
             </span>
 
-            <button
-              type="button"
-              className="theme-toggle"
-              onClick={() => setDarkMode((prev) => !prev)}
-            >
-              {darkMode ? "☀️ Light" : "🌙 Dark"}
-            </button>
           </div>
         </div>
 
@@ -368,7 +360,7 @@ ${editor.innerText}`;
             className="status-banner"
             style={{
               marginBottom: "12px",
-              color: saveState === "error" ? "#DC2626" : "#2563EB",
+              color: saveState === "error" ? "var(--danger)" : "var(--accent-ink)",
               fontSize: "0.9rem",
             }}
           >
