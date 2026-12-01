@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import CrmSyncStatusPanel from "../components/crm/CrmSyncStatusPanel";
 import RecentActivityTimeline from "../components/crm/RecentActivityTimeline";
+import MeetingSummary from "../components/MeetingSummary";
 import { fetchCrmStatus, triggerCrmSync } from "../api/crmApi";
 
 const FALLBACK_LEAD_ID = 1;
@@ -90,15 +91,7 @@ export default function ConversationsPage() {
             />
           </div>
 
-          {/* Center Slot: Reserved for Meeting Summary (Dev 4) */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-2">
-            <h2 className="text-base font-semibold text-slate-900">
-              Meeting Summary
-            </h2>
-            <p className="text-xs text-slate-500">
-              Conversation notes, key points, and action items appear here.
-            </p>
-          </div>
+         <MeetingSummary key={activeLeadId} leadId={activeLeadId} />
 
           {/* Right Slot: Recent Activity Timeline */}
           <div>
