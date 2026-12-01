@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/client";
 
-const inputClass = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm";
+const inputClass = "w-full rounded-md border border-theme-line px-3 py-2 text-sm";
 
 export default function MeetingSummary({ leadId }) {
   const [meetingTitle, setMeetingTitle] = useState("");
@@ -69,8 +69,8 @@ export default function MeetingSummary({ leadId }) {
   }
 
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-base font-semibold text-slate-900">Meeting Summary</h2>
+    <section className="min-w-0 space-y-4 rounded-xl border border-theme-line bg-surface p-5 shadow-sm">
+      <h2 className="text-base font-semibold text-ink">Meeting Summary</h2>
 
       <form onSubmit={generateSummary} className="space-y-3">
         <label className="block space-y-1 text-sm">
@@ -107,15 +107,15 @@ export default function MeetingSummary({ leadId }) {
         <button
           type="submit"
           disabled={loading || submitting}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="button-primary"
         >
           {submitting ? "Generating…" : "Generate summary"}
         </button>
       </form>
 
       {loading && <p role="status" className="text-sm">Loading saved summary…</p>}
-      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
-      {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
+      {loadError && <p role="alert" className="text-sm text-danger">{loadError}</p>}
+      {submitError && <p role="alert" className="text-sm text-danger">{submitError}</p>}
 
       {summary && (
         <div className="space-y-3 break-words text-sm">

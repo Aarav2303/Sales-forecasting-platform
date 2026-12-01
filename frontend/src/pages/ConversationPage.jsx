@@ -62,14 +62,14 @@ export default function ConversationsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-6 px-4 sm:px-6 lg:px-8">
+    <div className="workspace-page">
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="page-heading">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">
+            <h1>
               Conversations &amp; CRM Sync
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted">
               Active Lead #{activeLeadId}
               {!paramLeadId && !stateLead?.id ? " (using fallback lead ID)" : ""}
             </p>
@@ -91,7 +91,7 @@ export default function ConversationsPage() {
             />
           </div>
 
-         <MeetingSummary key={activeLeadId} leadId={activeLeadId} />
+          <MeetingSummary key={activeLeadId} leadId={activeLeadId} />
 
           {/* Right Slot: Recent Activity Timeline */}
           <div>

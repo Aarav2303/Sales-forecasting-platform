@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import models
 import conversation_models
 from database import engine
-from routers import leads, company_analysis, crm, conversations
+from routers import leads, company_analysis, crm, hubspot, conversations
 
 # Create tables in PostgreSQL automatically on startup
 models.Base.metadata.create_all(bind=engine)
@@ -14,7 +14,7 @@ app = FastAPI(title="AI-Powered Sales Forecasting Platform - Milestone 2",
 # Allow frontend apps to communicate with this API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173","https://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174"],
+    allow_origins=["http://localhost:5173","https://localhost:5174","http://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -22,6 +22,7 @@ app.add_middleware(
 
 app.include_router(leads.router)
 app.include_router(company_analysis.router)
+app.include_router(hubspot.router)
 app.include_router(crm.router)
 app.include_router(conversations.router)
 
