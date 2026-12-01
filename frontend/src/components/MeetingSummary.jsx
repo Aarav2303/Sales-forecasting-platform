@@ -1,119 +1,154 @@
+import { useEffect, useState } from "react";
+import api from "../api/client";
 
-import React, { useState } from "react";
+const inputClass = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm";
 
-function MeetingSummary() {
+export default function MeetingSummary({ leadId }) {
   const [meetingTitle, setMeetingTitle] = useState("");
   const [participants, setParticipants] = useState("");
   const [transcript, setTranscript] = useState("");
-  const [summaryData, setSummaryData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [submitError, setSubmitError] = useState("");
 
-  const leadId = window.location.pathname.split("/").pop();
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const generateSummary = async () => {
+    async function loadSummary() {
+      try {
+        const { data } = await api.get(`/conversations/${leadId}`, {
+          signal: controller.signal,
+        });
+        setSummary(data?.summary ?? null);
+      } catch {
+        if (!controller.signal.aborted) {
+          setLoadError("Could not load the saved meeting summary.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadSummary();
+    return () => controller.abort();
+  }, [leadId]);
+
+  async function generateSummary(event) {
+    event.preventDefault();
+    setSubmitError("");
+
     if (!meetingTitle.trim() || !transcript.trim()) {
-      setError("Please enter meeting title and transcript.");
+      setSubmitError("Enter a meeting title and transcript.");
       return;
     }
 
-    setLoading(true);
-    setError("");
-
+    setSubmitting(true);
     try {
-      const response = await fetch(
-        `http://127.0.0.1:8000/conversations/${leadId}/summarize`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            meeting_title: meetingTitle,
-            transcript: transcript,
-            participants: participants
-              .split(",")
-              .map((person) => person.trim())
-              .filter(Boolean),
-          }),
-        }
+      const { data } = await api.post(`/conversations/${leadId}/summarize`, {
+        meeting_title: meetingTitle.trim(),
+        transcript: transcript.trim(),
+        participants: participants
+          .split(",")
+          .map((person) => person.trim())
+          .filter(Boolean),
+      });
+      setSummary(data.summary);
+      setLoadError("");
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      setSubmitError(
+        typeof detail === "string" ? detail : "Could not generate a meeting summary."
       );
-
-      if (!response.ok) {
-        throw new Error("Unable to generate meeting summary.");
-      }
-
-      const data = await response.json();
-      setSummaryData(data);
-    } catch (err) {
-      setError(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <div style={{ padding: "25px", maxWidth: "900px", margin: "auto" }}>
-      <h1>Meeting Summary</h1>
+    <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="text-base font-semibold text-slate-900">Meeting Summary</h2>
 
-      <h3>Meeting Metadata</h3>
+      <form onSubmit={generateSummary} className="space-y-3">
+        <label className="block space-y-1 text-sm">
+          <span>Meeting title</span>
+          <input
+            className={inputClass}
+            value={meetingTitle}
+            onChange={(event) => setMeetingTitle(event.target.value)}
+            maxLength={255}
+            required
+          />
+        </label>
 
-      <input
-        placeholder="Meeting Title"
-        value={meetingTitle}
-        onChange={(e) => setMeetingTitle(e.target.value)}
-        style={{ width: "100%", padding: "10px", marginBottom: "12px" }}
-      />
+        <label className="block space-y-1 text-sm">
+          <span>Participants (comma separated)</span>
+          <input
+            className={inputClass}
+            value={participants}
+            onChange={(event) => setParticipants(event.target.value)}
+          />
+        </label>
 
-      <input
-        placeholder="Participants (comma separated)"
-        value={participants}
-        onChange={(e) => setParticipants(e.target.value)}
-        style={{ width: "100%", padding: "10px", marginBottom: "12px" }}
-      />
+        <label className="block space-y-1 text-sm">
+          <span>Meeting transcript</span>
+          <textarea
+            className={inputClass}
+            value={transcript}
+            onChange={(event) => setTranscript(event.target.value)}
+            rows={6}
+            required
+          />
+        </label>
 
-      <h3>Meeting Transcript</h3>
+        <button
+          type="submit"
+          disabled={loading || submitting}
+          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {submitting ? "Generating…" : "Generate summary"}
+        </button>
+      </form>
 
-      <textarea
-        placeholder="Enter meeting transcript..."
-        value={transcript}
-        onChange={(e) => setTranscript(e.target.value)}
-        rows="8"
-        style={{ width: "100%", padding: "10px" }}
-      />
+      {loading && <p role="status" className="text-sm">Loading saved summary…</p>}
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
 
-      <br /><br />
+      {summary && (
+        <div className="space-y-3 break-words text-sm">
+          <p>{summary.summary}</p>
 
-      <button onClick={generateSummary} disabled={loading}>
-        {loading ? "Generating..." : "Generate Summary"}
-      </button>
+          {summary.key_discussion_points.length > 0 && (
+            <div>
+              <h3 className="font-semibold">Key discussion points</h3>
+              <ul className="list-disc pl-5">
+                {summary.key_discussion_points.map((point, index) => (
+                  <li key={index}>{point}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      {summaryData && (
-        <div style={{ marginTop: "25px" }}>
-          <h2>Meeting Summary</h2>
-          <p>{summaryData.summary.summary}</p>
-
-          <h3>Key Discussion Points</h3>
-          <ul>
-            {summaryData.summary.key_discussion_points.map((point, index) => (
-              <li key={index}>{point}</li>
-            ))}
-          </ul>
-
-          <h3>Action Items</h3>
-          <ul>
-            {summaryData.summary.action_items.map((item, index) => (
-              <li key={index}>
-                {item.task} - {item.assignee || "Unassigned"}
-              </li>
-            ))}
-          </ul>
+          <div>
+            <h3 className="font-semibold">Action items</h3>
+            {summary.action_items.length === 0 ? (
+              <p>No action items recorded.</p>
+            ) : (
+              <ul className="list-disc pl-5">
+                {summary.action_items.map((item, index) => (
+                  <li key={index}>
+                    {item.task} · {item.assignee || "Unassigned"}
+                    {item.due_date && ` · Due ${item.due_date}`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
-
-export default MeetingSummary;
