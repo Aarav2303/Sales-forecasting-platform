@@ -1,78 +1,53 @@
-
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-import conversation_models
-import conversation_schemas
+from conversation_ai_service import generate_meeting_summary
+from conversation_models import Conversation, MeetingSummary
+from conversation_schemas import ConversationBundleResponse, ConversationCreate
 
-from services.conversation_ai_service import generate_meeting_summary
 
 def create_conversation_summary(
-    db: Session,
-    lead_id: int,
-    conversation_data: conversation_schemas.ConversationCreate
-):
-
-    conversation = conversation_models.Conversation(
-        lead_id=lead_id,
+    db: Session, lead_id: int, conversation_data: ConversationCreate
+) -> ConversationBundleResponse:
+    ai_result = generate_meeting_summary(
         meeting_title=conversation_data.meeting_title,
         transcript=conversation_data.transcript,
         participants=conversation_data.participants,
-        meeting_date=conversation_data.meeting_date
     )
 
+    conversation = Conversation(
+        lead_id=lead_id,
+        **conversation_data.model_dump(exclude_none=True),
+    )
     db.add(conversation)
-    db.commit()
-    db.refresh(conversation)
+    db.flush()
 
-    # Generate meeting summary using Gemini
-    ai_result = generate_meeting_summary(
-        meeting_title=conversation.meeting_title,
-        transcript=conversation.transcript,
-        participants=conversation.participants
-    )
-
-    # Save generated summary
-    summary = conversation_models.MeetingSummary(
+    summary = MeetingSummary(
         conversation_id=conversation.id,
         lead_id=lead_id,
-        summary=ai_result["summary"],
-        key_discussion_points=ai_result["key_discussion_points"],
-        action_items=ai_result["action_items"]
+        **ai_result,
     )
-
     db.add(summary)
+    db.flush()
+
+    bundle = ConversationBundleResponse(conversation=conversation, summary=summary)
     db.commit()
-    db.refresh(summary)
+    return bundle
 
-    return conversation_schemas.ConversationBundleResponse(
-        conversation=conversation,
-        summary=summary
-    )
 
-def get_conversation_details(db: Session, lead_id: int):
-    conversation = (
-        db.query(conversation_models.Conversation)
-        .filter(conversation_models.Conversation.lead_id == lead_id)
-        .order_by(conversation_models.Conversation.created_at.desc())
-        .first()
-    )
+def get_conversation_details(
+    db: Session, lead_id: int
+) -> ConversationBundleResponse | None:
+    latest = db.execute(
+        select(Conversation, MeetingSummary)
+        .join(MeetingSummary, MeetingSummary.conversation_id == Conversation.id)
+        .where(Conversation.lead_id == lead_id)
+        .order_by(Conversation.created_at.desc(), Conversation.id.desc())
+        .limit(1)
+    ).first()
 
-    if not conversation:
+    if latest is None:
         return None
 
-    summary = (
-        db.query(conversation_models.MeetingSummary)
-        .filter(
-            conversation_models.MeetingSummary.conversation_id
-            == conversation.id
-        )
-        .first()
-    )
-
-    if not summary:
-        return None
-
-    return conversation_schemas.ConversationBundleResponse(
-        conversation=conversation,
-        summary=summary
-    )
+    conversation, summary = latest
+    return ConversationBundleResponse(conversation=conversation, summary=summary)
