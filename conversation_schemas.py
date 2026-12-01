@@ -1,17 +1,20 @@
-
 from datetime import datetime
-from typing import Optional, List
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-# Request: Meeting information from frontend
+
 class ConversationCreate(BaseModel):
-    meeting_title: str
-    transcript: str
+    meeting_title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+    ]
+    transcript: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ]
     participants: List[str] = Field(default_factory=list)
     meeting_date: Optional[datetime] = None
 
-# Response: Conversation details
+
 class ConversationResponse(BaseModel):
     id: int
     lead_id: int
@@ -23,13 +26,13 @@ class ConversationResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-# Action item with assignee and due date
+
 class ActionItem(BaseModel):
     task: str
     assignee: Optional[str] = None
     due_date: Optional[str] = None
 
-# Response: Meeting summary
+
 class MeetingSummaryResponse(BaseModel):
     id: int
     conversation_id: int
@@ -41,7 +44,7 @@ class MeetingSummaryResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-# Complete response containing conversation and summary
+
 class ConversationBundleResponse(BaseModel):
     conversation: ConversationResponse
     summary: MeetingSummaryResponse
