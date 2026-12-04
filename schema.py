@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Dict, Any
 from pydantic import BaseModel, EmailStr, ConfigDict, Field
 
 class LeadCreate(BaseModel):
@@ -84,5 +84,27 @@ class LeadScoreResponse(LeadScoreCreate):
     priority: str
     conversion_probability: Optional[float] = None
     created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CRMWebhookPayload(BaseModel):
+    provider: str = "hubspot"
+    event_type: str
+    object_id: Optional[str] = None
+    email: Optional[str] = None
+    company_name: Optional[str] = None
+    status: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+
+
+class CRMWebhookEventResponse(BaseModel):
+    id: int
+    provider: str
+    event_type: str
+    external_object_id: Optional[str] = None
+    lead_id: Optional[int] = None
+    processed: bool
+    received_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

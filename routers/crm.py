@@ -1,10 +1,12 @@
+import json
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from database import get_db
 import models
+import schema
 
 router = APIRouter(prefix="/crm", tags=["CRM Sync & Activity"])
 
@@ -143,3 +145,45 @@ def get_crm_status(lead_id: int, db: Session = Depends(get_db)):
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     return _build_status_payload(lead, db)
+
+
+@router.post("/webhook", response_model=schema.CRMWebhookEventResponse)
+def receive_crm_webhook(
+    payload: schema.CRMWebhookPayload,
+    db: Session = Depends(get_db),
+):
+    matched_lead = None
+    if payload.email:
+        matched_lead = (
+            db.query(models.Lead)
+            .filter(models.Lead.email == payload.email)
+            .first()
+        )
+        if matched_lead:
+            matched_lead.crm_source = payload.provider
+            if payload.status:
+                matched_lead.crm_status = payload.status
+            matched_lead.last_synced_at = datetime.utcnow()
+
+    event = models.CRMWebhookEvent(
+        provider=payload.provider,
+        event_type=payload.event_type,
+        external_object_id=payload.object_id,
+        lead_id=matched_lead.id if matched_lead else None,
+        payload=json.dumps(payload.data) if payload.data else None,
+        processed=True,
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event
+
+
+@router.get("/webhook/events", response_model=List[schema.CRMWebhookEventResponse])
+def list_webhook_events(limit: int = 20, db: Session = Depends(get_db)):
+    return (
+        db.query(models.CRMWebhookEvent)
+        .order_by(models.CRMWebhookEvent.received_at.desc())
+        .limit(limit)
+        .all()
+    )
