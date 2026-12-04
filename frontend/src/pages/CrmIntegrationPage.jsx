@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   fetchHubSpotConnection,
   previewHubSpotContacts,
   importHubSpotContacts,
   fetchHubSpotImportLogs,
+  fetchWebhookEvents,
 } from "../api/crmApi";
 
 const modeLabel = (mode) => mode === "live" ? "Live HubSpot" : "Sandbox sample data";
@@ -18,11 +19,30 @@ export default function CrmIntegrationPage() {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [webhookEvents, setWebhookEvents] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchHubSpotImportLogs().then(setRuns).catch((error) => setError(errorMessage(error)));
+  const refreshActivity = useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
+    try {
+      const [logsData, eventsData] = await Promise.all([
+        fetchHubSpotImportLogs(),
+        fetchWebhookEvents(20).catch(() => []),
+      ]);
+      setRuns(logsData);
+      setWebhookEvents(eventsData);
+    } catch (err) {
+      if (!silent) setError(errorMessage(err));
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
   }, []);
 
+  useEffect(() => {
+    refreshActivity(false);
+    const intervalId = setInterval(() => refreshActivity(true), 15000);
+    return () => clearInterval(intervalId);
+  }, [refreshActivity]);
   async function run(action) {
     setError("");
     setBusy(true);
@@ -59,6 +79,13 @@ export default function CrmIntegrationPage() {
           setMode(data.mode);
           setRuns(await fetchHubSpotImportLogs());
         })}>Import into Leads</button>
+        <button
+       className="button-secondary"
+       disabled={busy || refreshing}
+       onClick={() => refreshActivity(false)}
+     >
+       {refreshing ? "Refreshing..." : "Refresh activity"}
+     </button>
       </div>
       {preview && (
         <section className="surface space-y-2">
@@ -84,6 +111,22 @@ export default function CrmIntegrationPage() {
           </ul>
         ) : <p>No imports recorded.</p>}
       </section>
+      <section className="surface space-y-2">
+     <h2 className="font-semibold">Live webhook activity</h2>
+     {webhookEvents.length ? (
+       <ul className="space-y-1">
+         {webhookEvents.map((event) => (
+           <li key={event.id}>
+             {new Date(event.received_at).toLocaleString()} · <strong>{event.provider}</strong> ·{" "}
+             {event.event_type}
+             {event.lead_id ? ` (Lead #${event.lead_id})` : ""}
+           </li>
+         ))}
+       </ul>
+     ) : (
+       <p>No webhook events received yet.</p>
+     )}
+   </section>
     </main>
   );
 }
