@@ -33,3 +33,9 @@ export async function importHubSpotContacts() {
 export async function fetchHubSpotImportLogs() {
   return (await api.get("/crm/logs", getAuthConfig())).data;
 }
+
+
+export async function fetchWebhookEvents(limit = 20) {
+  const response = await api.get(`/crm/webhook/events?limit=${limit}`, getAuthConfig());
+  return response.data;
+}
