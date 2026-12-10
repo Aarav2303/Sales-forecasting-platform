@@ -86,3 +86,15 @@ class LeadScoreResponse(LeadScoreCreate):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CRMWebhookEventResponse(BaseModel):
+    id: int
+    provider: str
+    event_type: str
+    external_object_id: Optional[str] = None
+    lead_id: Optional[int] = None
+    processed: bool
+    received_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
