@@ -5,6 +5,7 @@ import LeadsPage from "./pages/LeadsPage";
 import EmailGenerator from "./components/outreach/EmailGenerator";
 import ConversationsPage from "./pages/ConversationPage";
 import CrmIntegrationPage from "./pages/CrmIntegrationPage";
+import CrmActivityPage from "./pages/CrmActivityPage";
 import "./App.css";
 
 const THEME_KEY = "sales-forecasting-theme";
@@ -42,6 +43,8 @@ function App() {
           <Route path="/conversations/:leadId" element={<ConversationsPage />} />
           <Route path="/crm" element={<CrmIntegrationPage />} />
           <Route path="/Dashboard/" element={<main className="workspace-page page-heading"><h1>Dashboard</h1></main>} />
+          <Route path="/crm/activity" element={<CrmActivityPage />} />
+          <Route path="/crm-activity" element={<CrmActivityPage />} />
         </Routes>
       </div>
     </BrowserRouter>
