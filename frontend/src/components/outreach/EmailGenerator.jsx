@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { useParams, useLocation } from "react-router-dom";
 
-const API_BASE = "http://127.0.0.1:8000";
+import { API_BASE } from "../../api/baseUrl";
 
 function getWordCount(text) {
   const trimmed = (text || "").trim();
