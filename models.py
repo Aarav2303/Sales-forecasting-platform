@@ -1,5 +1,6 @@
 from datetime import datetime
-from sqlalchemy import String, Integer, ForeignKey, DateTime, Float, Text
+from typing import Optional
+from sqlalchemy import String, Integer, ForeignKey, DateTime, Float, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 
@@ -20,7 +21,11 @@ class Lead(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
-    )
+)
+    crm_source: Mapped[Optional[str]] = mapped_column(String(50), default="manual", nullable=True)
+    crm_status: Mapped[Optional[str]] = mapped_column(String(50), default="new", nullable=True)
+    last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    
 
 
 class CompanyAnalysis(Base):
@@ -91,6 +96,25 @@ class ActivityLog(Base):
     activity_type: Mapped[str] = mapped_column(String(100), default="crm_sync")
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class CRMWebhookReceipt(Base):
+    __tablename__ = "crm_webhook_receipts"
+
+    event_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class CRMWebhookEvent(Base):
+    __tablename__ = "crm_webhook_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    provider: Mapped[str] = mapped_column(String(50), default="hubspot", nullable=False)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    external_object_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    lead_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("leads.id"), nullable=True, index=True)
+    payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    processed: Mapped[bool] = mapped_column(Boolean, default=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 class HubSpotImportRun(Base):
