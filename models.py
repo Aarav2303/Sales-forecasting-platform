@@ -98,6 +98,12 @@ class ActivityLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
+class CRMWebhookReceipt(Base):
+    __tablename__ = "crm_webhook_receipts"
+
+    event_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
 class CRMWebhookEvent(Base):
     __tablename__ = "crm_webhook_events"
 
