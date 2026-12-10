@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchCrmActivities, fetchHubSpotImportRuns, signInForCrmActivity, signOutOfCrmActivity } from "../api/crmActivityApi";
+import { fetchWebhookEvents } from "../api/crmActivityApi";
+import { startWebhookPolling } from "../api/webhookPolling";
 import styles from "./CrmActivityPage.module.css";
 
 function formatDateTime(value) {
@@ -15,6 +17,40 @@ function formatDateTime(value) {
   });
 }
 
+function LiveWebhookActivity({ onSessionExpired }) {
+  const [state, setState] = useState({ kind: "loading" });
+
+  useEffect(() => startWebhookPolling(
+    fetchWebhookEvents,
+    (nextState) => {
+      if (nextState.kind === "signed-out") {
+        onSessionExpired();
+      } else {
+        setState(nextState);
+      }
+    }
+  ), [onSessionExpired]);
+
+  return (
+    <section className={`surface ${styles.filterPanel}`} aria-labelledby="live-webhook-heading">
+      <h2 id="live-webhook-heading">Live webhook activity</h2>
+      {state.kind === "loading" && <p role="status">Loading webhook events…</p>}
+      {state.kind === "error" && <p role="status">Could not load webhook events. Retrying shortly.</p>}
+      {state.kind === "loaded" && (state.events.length ? (
+        <ul>
+          {state.events.map((event) => (
+            <li key={event.id}>
+              <strong>{event.event_type}</strong>{" · "}
+              {event.external_object_id ?? "No contact ID"}{" · "}
+              {formatDateTime(event.received_at)}
+            </li>
+          ))}
+        </ul>
+      ) : <p>No webhook events received yet.</p>)}
+    </section>
+  );
+}
+
 export default function CrmActivityPage() {
   const [importMode, setImportMode] = useState("all");
   const [leadIdFilter, setLeadIdFilter] = useState("");
@@ -26,6 +62,7 @@ export default function CrmActivityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [hasSession, setHasSession] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
   const historyRequest = useRef(0);
@@ -56,6 +93,7 @@ export default function CrmActivityPage() {
 
       if (request !== historyRequest.current) return;
       setNeedsSignIn(false);
+      setHasSession(true);
       setImportRuns(Array.isArray(runsData) ? runsData : []);
       setActivities(Array.isArray(activityData) ? activityData : []);
     } catch (err) {
@@ -63,6 +101,7 @@ export default function CrmActivityPage() {
       setImportRuns([]);
       setActivities([]);
       if (err?.response?.status === 401) {
+        setHasSession(false);
         setNeedsSignIn(true);
         return;
       }
@@ -112,6 +151,7 @@ export default function CrmActivityPage() {
     setAuthError("");
     try {
       await signOutOfCrmActivity();
+      setHasSession(false);
       setImportRuns([]);
       setActivities([]);
       setNeedsSignIn(true);
@@ -121,6 +161,14 @@ export default function CrmActivityPage() {
       setAuthBusy(false);
     }
   }
+
+  const expireSession = useCallback(() => {
+    historyRequest.current += 1;
+    setHasSession(false);
+    setImportRuns([]);
+    setActivities([]);
+    setNeedsSignIn(true);
+  }, []);
 
   if (needsSignIn) {
     return (
@@ -166,6 +214,7 @@ export default function CrmActivityPage() {
         </button>
       </header>
       {authError && <p role="alert">{authError}</p>}
+      {hasSession && !authBusy && <LiveWebhookActivity onSessionExpired={expireSession} />}
 
       <section
         className={`surface ${styles.filterPanel}`}

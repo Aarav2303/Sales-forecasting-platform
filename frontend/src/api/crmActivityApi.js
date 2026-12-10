@@ -56,3 +56,12 @@ export async function fetchLeadCrmActivity(leadId) {
   const response = await api.get(`/auth/crm-activity/leads/${leadId}`, config);
   return response.data;
 }
+
+export async function fetchWebhookEvents(signal) {
+  const response = await api.get("/auth/crm/webhook/events", {
+    ...config,
+    signal,
+    params: { limit: 20 },
+  });
+  return response.data;
+}
