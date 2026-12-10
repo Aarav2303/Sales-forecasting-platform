@@ -1,0 +1,237 @@
+.page {
+  display: grid;
+  gap: 1.5rem;
+  --crm-blue: #2356ff;
+  --crm-blue-hover: #1a43cc;
+  --crm-ice: #ddf6fd;
+  --crm-ice-ink: #0f3d68;
+}
+
+:global([data-theme="dark"]) .page {
+  --crm-blue: #5a82ff;
+  --crm-blue-hover: #799bff;
+  --crm-ice: #14324a;
+  --crm-ice-ink: #b9e8fa;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.refreshBtn {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--crm-blue);
+  background: var(--crm-blue);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  background: var(--crm-blue-hover);
+}
+
+.refreshBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.filterPanel {
+  padding: 1.15rem 1.35rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.filterField {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.filterField input,
+.filterField select {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--input-line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.875rem;
+  width: 100%;
+}
+
+.filterField input:focus,
+.filterField select:focus {
+  outline: 2px solid var(--crm-blue);
+  outline-offset: 1px;
+  border-color: var(--crm-blue);
+}
+
+.resetBtn {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: var(--crm-ice);
+  color: var(--crm-ice-ink);
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.resetBtn:hover {
+  border-color: var(--crm-blue);
+}
+
+.gridLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.card {
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--crm-ice);
+  color: var(--crm-ice-ink);
+}
+
+.cardHeader h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--crm-ice-ink);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--crm-blue);
+  border: 1px solid var(--crm-blue);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rowItem {
+  padding: 0.95rem 1.35rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.4rem;
+}
+
+.rowItem:first-child {
+  border-top: none;
+}
+
+.rowTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rowTitle {
+  font-weight: 700;
+  font-size: 0.925rem;
+  color: var(--ink);
+}
+
+.timestamp {
+  font-size: 0.775rem;
+  color: var(--text-muted);
+}
+
+.rowMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  font-size: 0.825rem;
+  color: var(--text-muted);
+}
+
+.modeBadge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--crm-ice);
+  color: var(--crm-ice-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.leadLink {
+  color: var(--crm-blue);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.leadLink:hover {
+  color: var(--crm-blue-hover);
+}
+
+.stateBox {
+  padding: 1.25rem 1.35rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.errorBox {
+  padding: 1rem 1.25rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (max-width: 1024px) {
+  .filterPanel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gridLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .filterPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import models
 import conversation_models
 from database import engine
-from routers import leads, company_analysis, crm, hubspot, conversations
+from routers import leads, company_analysis, crm, hubspot, conversations, followups, crm_activity, auth
 
 # Create tables in PostgreSQL automatically on startup
 models.Base.metadata.create_all(bind=engine)
@@ -25,6 +25,9 @@ app.include_router(company_analysis.router)
 app.include_router(hubspot.router)
 app.include_router(crm.router)
 app.include_router(conversations.router)
+app.include_router(followups.router)
+app.include_router(auth.router)
+app.include_router(crm_activity.router)
 
 @app.get("/")
 def root():
