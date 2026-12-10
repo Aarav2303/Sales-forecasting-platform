@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchCrmActivities, fetchHubSpotImportRuns } from "../api/crmActivityApi";
+import { fetchCrmActivities, fetchHubSpotImportRuns, signInForCrmActivity, signOutOfCrmActivity } from "../api/crmActivityApi";
 import styles from "./CrmActivityPage.module.css";
 
 function formatDateTime(value) {
@@ -25,8 +25,13 @@ export default function CrmActivityPage() {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const historyRequest = useRef(0);
 
   const loadHistory = useCallback(async () => {
+    const request = ++historyRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -49,28 +54,94 @@ export default function CrmActivityPage() {
         }),
       ]);
 
+      if (request !== historyRequest.current) return;
+      setNeedsSignIn(false);
       setImportRuns(Array.isArray(runsData) ? runsData : []);
       setActivities(Array.isArray(activityData) ? activityData : []);
     } catch (err) {
+      if (request !== historyRequest.current) return;
+      setImportRuns([]);
+      setActivities([]);
+      if (err?.response?.status === 401) {
+        setNeedsSignIn(true);
+        return;
+      }
+      const detail = err?.response?.data?.detail;
       setError(
-        err?.response?.data?.detail ||
+        (typeof detail === "string" ? detail : "") ||
           err?.message ||
           "Could not load CRM activity history."
       );
     } finally {
-      setLoading(false);
+      if (request === historyRequest.current) setLoading(false);
     }
   }, [importMode, leadIdFilter, activityTypeFilter, searchQuery]);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    if (!needsSignIn) loadHistory();
+  }, [loadHistory, needsSignIn]);
 
   function handleResetFilters() {
     setImportMode("all");
     setLeadIdFilter("");
     setActivityTypeFilter("all");
     setSearchQuery("");
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      await signInForCrmActivity(fields.get("email"), fields.get("password"));
+      form.reset();
+      setNeedsSignIn(false);
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      setAuthError(typeof detail === "string" ? detail : "Could not sign in.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    historyRequest.current += 1;
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      await signOutOfCrmActivity();
+      setImportRuns([]);
+      setActivities([]);
+      setNeedsSignIn(true);
+    } catch {
+      setAuthError("Could not sign out. Try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  if (needsSignIn) {
+    return (
+      <main className={`workspace-page ${styles.page}`}>
+        <h1>CRM Activity History</h1>
+        <form className={`surface ${styles.filterPanel}`} onSubmit={signIn}>
+          <label className={styles.filterField}>
+            Email
+            <input type="email" name="email" autoComplete="username" required />
+          </label>
+          <label className={styles.filterField}>
+            Password
+            <input type="password" name="password" autoComplete="current-password" required />
+          </label>
+          <button type="submit" className={styles.refreshBtn} disabled={authBusy}>
+            {authBusy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+        {(authError || error) && <p role="alert">{authError || error}</p>}
+      </main>
+    );
   }
 
   return (
@@ -90,7 +161,11 @@ export default function CrmActivityPage() {
         >
           {loading ? "Refreshing…" : "Refresh history"}
         </button>
+        <button type="button" className={styles.refreshBtn} onClick={signOut} disabled={loading || authBusy}>
+          Sign out
+        </button>
       </header>
+      {authError && <p role="alert">{authError}</p>}
 
       <section
         className={`surface ${styles.filterPanel}`}
@@ -173,7 +248,7 @@ export default function CrmActivityPage() {
             <p className={styles.stateBox} role="status">
               Loading CRM activity…
             </p>
-          ) : activities.length === 0 ? (
+          ) : error ? null : activities.length === 0 ? (
             <p className={styles.stateBox}>
               No CRM activity matches the current filters.
             </p>
@@ -237,7 +312,7 @@ export default function CrmActivityPage() {
             <p className={styles.stateBox} role="status">
               Loading import runs…
             </p>
-          ) : importRuns.length === 0 ? (
+          ) : error ? null : importRuns.length === 0 ? (
             <p className={styles.stateBox}>
               No HubSpot import runs recorded for this filter.
             </p>

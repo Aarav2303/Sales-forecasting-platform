@@ -6,8 +6,14 @@ from sqlalchemy.orm import Session
 
 import models
 from database import get_db
+from routers.auth import current_account
 
-router = APIRouter(prefix="/crm-activity", tags=["CRM Activity History"])
+# Keep CRM history under the existing JWT cookie's /auth scope.
+router = APIRouter(
+    prefix="/auth/crm-activity",
+    tags=["CRM Activity History"],
+    dependencies=[Depends(current_account)],
+)
 
 
 @router.get("/import-runs")
