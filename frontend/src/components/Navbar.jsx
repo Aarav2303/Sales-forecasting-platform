@@ -10,6 +10,7 @@ export default function Navbar({ darkMode, onToggleTheme }) {
           <NavLink to="/Outreach/">Outreach</NavLink>
           <NavLink to="/Conversations/">Conversations</NavLink>
           <NavLink to="/crm">HubSpot</NavLink>
+          <NavLink to="/crm-activity">CRM Activity</NavLink>
           <NavLink to="/Dashboard/">Dashboard</NavLink>
         </nav>
         <button
