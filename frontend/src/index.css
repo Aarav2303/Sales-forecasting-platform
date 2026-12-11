@@ -229,3 +229,35 @@
   .lead-directory td, .lead-directory th { padding-inline: .75rem; }
 }
 
+
+.app-workspace { min-width: 0; }
+
+@media (min-width: 1080px) {
+  .app-container {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .app-container > .navbar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: auto;
+    border-bottom: 0;
+    border-right: 3px solid var(--accent);
+  }
+
+  .navbar .navbar-inner,
+  .navbar .nav-links {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .navbar .navbar-inner { padding: 1.25rem 1rem; }
+}
+
+.hubspot-contact-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem;align-items:end;}
+.hubspot-contact-form label {display:grid;gap:.3rem;font-size:.85rem;font-weight:650;}
+.hubspot-contact-form input {width:100%;min-width:0;border:1px solid var(--input-line);border-radius:.45rem;padding:.5rem .65rem;background:var(--surface);color:var(--ink);}

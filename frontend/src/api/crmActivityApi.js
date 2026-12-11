@@ -1,13 +1,6 @@
 import api from "./client";
 
-// Use the same local hostname so the existing SameSite cookie is sent.
-const hostname = window.location.hostname;
-const config = {
-  withCredentials: true,
-  ...(["localhost", "127.0.0.1"].includes(hostname)
-    ? { baseURL: `http://${hostname}:8000` }
-    : {}),
-};
+const config = { withCredentials: true };
 
 export async function signInForCrmActivity(email, password) {
   await api.post("/auth/login", { email, password }, config);
@@ -15,6 +8,7 @@ export async function signInForCrmActivity(email, password) {
 
 export async function signOutOfCrmActivity() {
   await api.post("/auth/logout", null, config);
+  window.dispatchEvent(new Event("sales-workspace-signed-out"));
 }
 
 export async function fetchHubSpotImportRuns({ mode = "all", limit = 50 } = {}) {

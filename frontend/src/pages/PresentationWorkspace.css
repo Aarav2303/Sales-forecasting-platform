@@ -1,0 +1,66 @@
+.app-container { --accent:#2356FF; --accent-hover:#1742D1; --accent-soft:#DDF6FD; --accent-ink:#173BA6; --pres-chart:#2356FF; }
+.app-container[data-theme="dark"] { --accent:#2356FF; --accent-hover:#1742D1; --accent-soft:#16354B; --accent-ink:#B8DCFF; --pres-chart:#8AB2FF; }
+.pres-workspace {display:grid;gap:1.25rem;}
+.pres-heading {background:var(--accent-soft);border:1px solid var(--line);padding:clamp(1.15rem,3vw,2rem);border-radius:1rem;}
+.pres-heading > span {color:var(--accent-ink);font-weight:750;font-size:.72rem;letter-spacing:.12em;}
+.pres-heading h1 {margin-top:.3rem;}
+.pres-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;}
+.pres-card {padding:1.2rem;}
+.pres-card h2 {font-weight:750;font-size:1.1rem;margin-bottom:.4rem;}
+.pres-card p,.pres-metric small,.pres-metric span {color:var(--text-muted);}
+.pres-metric {display:grid;gap:.35rem;border-top:3px solid var(--accent);}
+.pres-metric strong {font-size:2rem;line-height:1.15; font-variant-numeric:tabular-nums;}
+.pres-tools {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;}
+.pres-tools label {display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;font-size:.9rem;font-weight:650;}
+.pres-tools select {border:1px solid var(--input-line);border-radius:.45rem;background:var(--surface);color:var(--ink);padding:.45rem .6rem;}
+.pres-tools a {display:inline-flex;align-items:center;text-decoration:none;}
+.pres-bar {display:grid;grid-template-columns:minmax(5rem,8rem) minmax(0,1fr) 2rem;gap:.65rem;align-items:center;margin:.7rem 0;text-transform:capitalize;}
+.pres-bar progress {width:100%;accent-color:var(--pres-chart);}
+.pres-chart {margin:1rem 0;overflow:auto;}
+.pres-chart svg {display:block;width:100%;min-width:26rem;max-width:61rem;}
+.pres-card summary {cursor:pointer;color:var(--accent-ink);font-weight:650;}
+.pres-card details li {margin:.25rem 0;}
+
+
+
+.pres-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
+.pres-donut-layout {display:grid;grid-template-columns:minmax(7rem,9rem) minmax(0,1fr);align-items:center;gap:1rem;margin-top:1rem;}
+.pres-donut {position:relative;max-width:9rem;width:100%;margin-inline:auto;}
+.pres-donut svg {width:100%;display:block;}
+.pres-donut-text {position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.15;}
+.pres-donut-text strong {font-size:1.7rem;}
+.pres-donut-text span {font-size:.68rem;color:var(--text-muted);}
+.pres-legend {display:grid;gap:.25rem;}
+.pres-legend button,.pres-company {width:100%;border:1px solid transparent;border-radius:.5rem;background:transparent;text-align:left;cursor:pointer;padding:.45rem .55rem;display:grid;gap:.35rem;align-items:center;color:var(--ink);}
+.pres-legend button {grid-template-columns:.55rem minmax(0,1fr) auto;font-size:.82rem;}
+.pres-legend button[aria-pressed=true],.pres-company[aria-pressed=true],.pres-legend button:hover,.pres-company:hover {background:var(--accent-soft);border-color:var(--line);}
+.pres-dot {width:.55rem;height:.55rem;border-radius:50%;}
+.pres-status-name {text-transform:capitalize;overflow-wrap:anywhere;}
+.pres-legend small {font-weight:400;color:var(--text-muted);white-space:nowrap;}
+.pres-legend .pres-reset {display:block;color:var(--accent-ink);text-decoration:underline;}
+.pres-company-chart {display:grid;gap:.25rem;margin-top:1rem;}
+.pres-company {grid-template-columns:minmax(0,1fr) minmax(2rem,1.35fr) 2ch;font-size:.86rem;}
+.pres-company-name {overflow-wrap:anywhere;}
+.pres-company-track {background:var(--accent-soft);border-radius:99px;height:.72rem;overflow:hidden;}
+.pres-company-track span {display:block;height:100%;background:var(--pres-chart);border-radius:inherit;}
+.pres-chart-detail,.pres-chart-empty {margin-top:.85rem;padding:.7rem;border-radius:.55rem;background:var(--accent-soft);}
+@media(max-width:900px){.pres-charts{grid-template-columns:1fr;}}
+@media(max-width:375px){.pres-donut-layout{grid-template-columns:1fr;}}
+
+
+.pres-csv .pres-tools {margin-top:.75rem;}
+.pres-csv .pres-tools label {overflow-wrap:anywhere;}
+.pres-csv input {max-width:min(100%,16rem);font-size:.82rem;}
+.pres-csv input::file-selector-button {border:1px solid var(--line);border-radius:.4rem;background:var(--accent-soft);color:var(--accent-ink);padding:.4rem .55rem;margin-right:.4rem;cursor:pointer;}
+.pres-csv-preview {margin-top:1rem;padding:1rem;background:var(--accent-soft);border-radius:.65rem;overflow-wrap:anywhere;}
+.pres-csv-preview h3 {font-weight:700;}
+.pres-csv-preview table {margin:.55rem 0 1rem;border-collapse:collapse;text-align:left;}
+.pres-csv-preview :is(th,td) {padding:.25rem .85rem .25rem 0;}
+
+
+.pres-sales-snapshot{display:grid;gap:1rem;}
+.pres-snapshot-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.5rem;}
+.pres-snapshot-head strong{overflow-wrap:anywhere;}
+.pres-snapshot-metrics .pres-metric{background:var(--accent-soft);box-shadow:none;}
+.pres-sales-snapshot .pres-chart{margin:0;}
+.pres-sales-snapshot .pres-chart svg{max-width:48rem;}
