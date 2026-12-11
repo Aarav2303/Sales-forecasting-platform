@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { API_BASE } from "../api/baseUrl";
 
@@ -21,6 +21,8 @@ function formatApiError(errData) {
 
 function LeadsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const query = searchParams.get("q")?.trim().toLowerCase() ?? "";
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -120,6 +122,7 @@ function LeadsPage() {
     });
   };
 
+  const visibleLeads = query ? leads.filter(lead => [lead.company_name, lead.contact_person, lead.email, lead.industry].some(value => String(value ?? "").toLowerCase().includes(query))) : leads;
   return (
     <main className="workspace-page leads-page">
       <header className="page-heading">
@@ -165,17 +168,17 @@ function LeadsPage() {
         <header className="section-heading">
           <h2 id="lead-directory-title">Lead directory</h2>
           {!loading && !loadError && (
-            <span className="count-label">{leads.length} {leads.length === 1 ? "lead" : "leads"}</span>
+            <span className="count-label">{visibleLeads.length} {visibleLeads.length === 1 ? "lead" : "leads"}</span>
           )}
         </header>
 
         {loading && <p className="directory-message" role="status">Loading leads…</p>}
         {loadError && <p className="directory-message field-error" role="alert">{loadError}</p>}
-        {!loading && !loadError && leads.length === 0 && (
-          <p className="directory-message">No leads yet. Add a lead above or import contacts from HubSpot.</p>
+        {!loading && !loadError && visibleLeads.length === 0 && (
+          <p className="directory-message">{query ? "No leads or companies match your search." : "No leads yet. Add a lead above or import contacts from HubSpot."}</p>
         )}
 
-        {leads.length > 0 && (
+        {visibleLeads.length > 0 && (
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Lead directory table">
             <table>
               <thead>
@@ -190,7 +193,7 @@ function LeadsPage() {
                 </tr>
               </thead>
               <tbody>
-                {leads.map((lead) => (
+                {visibleLeads.map((lead) => (
                   <tr key={lead.id}>
                     <td className="lead-id">{lead.id}</td>
                     <th scope="row">{lead.company_name || "—"}</th>

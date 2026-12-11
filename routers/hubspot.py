@@ -3,12 +3,13 @@ from ipaddress import ip_address
 
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from pydantic import EmailStr, TypeAdapter, ValidationError
+from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import HubSpotImportRun, Lead
+from routers.auth import current_account
 
 CONTACTS_URL = "https://api.hubapi.com/crm/v3/objects/contacts"
 PROPERTIES = "email,firstname,lastname,company,website,phone,industry"
@@ -97,7 +98,7 @@ def run_summary(run: HubSpotImportRun):
 @router.get("/connection")
 def connection():
     mode, _ = read_contacts(limit=1)
-    return {"mode": mode}
+    return {"mode": mode, "can_write": mode == "live" and hubspot_writes_enabled()}
 
 
 @router.get("/contacts/preview")
@@ -159,3 +160,55 @@ def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
 def logs(db: Session = Depends(get_db)):
     runs = db.scalars(select(HubSpotImportRun).order_by(HubSpotImportRun.id.desc()).limit(20))
     return [run_summary(run) for run in runs]
+
+
+class HubSpotContactInput(BaseModel):
+    email: EmailStr
+    firstname: str = Field(default="", max_length=100)
+    lastname: str = Field(default="", max_length=100)
+    company: str = Field(default="", max_length=255)
+
+
+def hubspot_writes_enabled() -> bool:
+    return os.getenv("HUBSPOT_CONTACT_WRITES_ENABLED", "").strip().lower() in {"1", "true"}
+
+
+write_router = APIRouter(
+    prefix="/auth/hubspot",
+    tags=["HubSpot Contact Creation"],
+    dependencies=[Depends(require_local_demo), Depends(current_account)],
+)
+
+
+@write_router.post("/contacts", status_code=201)
+def create_hubspot_contact(payload: HubSpotContactInput, request: Request):
+    if request.headers.get("x-sales-workspace-action") != "create-hubspot-contact":
+        raise HTTPException(403, "Unrecognized contact action.")
+    token = os.getenv("HUBSPOT_ACCESS_TOKEN", "").strip()
+    if not token or not hubspot_writes_enabled():
+        raise HTTPException(409, "HubSpot contact creation is not enabled for this demo.")
+    properties = {"email": str(payload.email).strip().lower()}
+    if len(properties["email"]) > 255:
+        raise HTTPException(422, "Email must be 255 characters or fewer.")
+    for field in ("firstname", "lastname", "company"):
+        value = getattr(payload, field).strip()
+        if value:
+            properties[field] = value
+    try:
+        response = httpx.post(
+            CONTACTS_URL,
+            headers={"Authorization": f"Bearer {token}"},
+            json={"properties": properties},
+            timeout=10,
+        )
+        response.raise_for_status()
+        contact_id = response.json()["id"]
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 409:
+            raise HTTPException(409, "A contact already exists for this email in HubSpot.") from exc
+        if exc.response.status_code in (401, 403):
+            raise HTTPException(403, "HubSpot did not authorize contact creation. Check the token and contact write scope.") from exc
+        raise HTTPException(502, "HubSpot could not create the contact.") from exc
+    except (httpx.RequestError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(502, "HubSpot did not confirm creation. Check HubSpot before retrying.") from exc
+    return {"id": str(contact_id), "destination": "hubspot"}

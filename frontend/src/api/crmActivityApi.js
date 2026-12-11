@@ -8,6 +8,7 @@ export async function signInForCrmActivity(email, password) {
 
 export async function signOutOfCrmActivity() {
   await api.post("/auth/logout", null, config);
+  window.dispatchEvent(new Event("sales-workspace-signed-out"));
 }
 
 export async function fetchHubSpotImportRuns({ mode = "all", limit = 50 } = {}) {

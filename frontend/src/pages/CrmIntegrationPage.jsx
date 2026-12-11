@@ -1,3 +1,4 @@
+import HubSpotAddContact from "./HubSpotAddContact";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -7,12 +8,13 @@ import {
   fetchHubSpotImportLogs,
 } from "../api/crmApi";
 
-const modeLabel = (mode) => mode === "live" ? "Live HubSpot" : "Sandbox sample data";
+const modeLabel = (mode) => mode === "live" ? "HubSpot connected" : "Sandbox sample data";
 const summary = (run) => `${run.created} added · ${run.updated} updated · ${run.skipped} skipped`;
 const errorMessage = (error) => error.response?.data?.detail || error.message;
 
 export default function CrmIntegrationPage() {
   const [mode, setMode] = useState(null);
+  const [canWrite, setCanWrite] = useState(false);
   const [preview, setPreview] = useState(null);
   const [runs, setRuns] = useState([]);
   const [result, setResult] = useState(null);
@@ -37,14 +39,17 @@ export default function CrmIntegrationPage() {
 
   return (
     <main className="workspace-page crm-demo space-y-5">
-      <header className="page-heading"><h1>HubSpot contact import</h1></header>
+      <header className="page-heading"><h1>HubSpot contacts</h1></header>
       <p className="count-label" role="status">{mode ? modeLabel(mode) : "Connection unchecked"}</p>
       {error && <p role="alert" className="text-danger">{error}</p>}
       <div className="flex flex-wrap gap-3">
         <button className="button-secondary" disabled={busy} onClick={() => run(async () => {
           setMode(null);
           setPreview(null);
-          setMode((await fetchHubSpotConnection()).mode);
+          setCanWrite(false);
+          const connection = await fetchHubSpotConnection();
+          setCanWrite(connection.can_write === true);
+          setMode(connection.mode);
         })}>Check connection</button>
         <button className="button-secondary" disabled={busy} onClick={() => run(async () => {
           setPreview(null);
@@ -60,6 +65,7 @@ export default function CrmIntegrationPage() {
           setRuns(await fetchHubSpotImportLogs());
         })}>Import into Leads</button>
       </div>
+      <HubSpotAddContact mode={mode} canWrite={canWrite}/>
       {preview && (
         <section className="surface space-y-2">
           <h2 className="font-semibold">Contact preview</h2>
