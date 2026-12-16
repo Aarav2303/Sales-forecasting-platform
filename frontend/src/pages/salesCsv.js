@@ -49,6 +49,20 @@ export function parseSalesCsv(text) {
   return {history,rowCount:rows.length};
 }
 
+export function parsePipelineCsv(text) {
+  const [rawHeader,...rows] = readRows(text.replace(/^\uFEFF/,""));
+  if (!rawHeader || !rows.length) throw new Error("The deal CSV needs a header and at least one row.");
+  const header=rawHeader.map(value=>value.toLowerCase().replace(/\s+/g,"_"));
+  const find=names=>header.findIndex(name=>names.includes(name));
+  const columns={id:find(["deal_id","id"]),company:find(["company","deal","company_name","deal_name"]),stage:find(["stage","status"]),amount:find(["amount","deal_amount"]),expected:find(["expected_close_date","expected_close","close_date"]),currency:find(["currency"]),actual:find(["actual_close_date","actual_close"])};
+  if (Object.values(columns).slice(0,6).some(index=>index<0)) throw new Error("Include deal_id, company or deal, stage or status, amount, expected_close_date, and currency.");
+  if (rows.length>20000) throw new Error("Use a deal CSV with no more than 20,000 rows.");
+  const ids=new Set(), currencies=new Set(), deals=[];
+  rows.forEach((row,index)=>{if(row.length!==header.length) throw new Error("Data row "+(index+1)+": wrong number of columns."); const id=row[columns.id], company=row[columns.company], stage=String(row[columns.stage]??"").trim(), amount=Number(row[columns.amount]), expected=row[columns.expected], currency=String(row[columns.currency]??"").trim().toUpperCase(), actual=columns.actual<0?"":row[columns.actual]; if(!id||ids.has(id))throw new Error("Data row "+(index+1)+": deal_id must be unique."); if(!company||!stage)throw new Error("Data row "+(index+1)+": company/deal and stage are required."); if(!/^\d+(?:\.\d{1,2})?$/.test(String(row[columns.amount]??""))||!Number.isFinite(amount))throw new Error("Data row "+(index+1)+": amount must be nonnegative."); if(!/^\d{4}-\d{2}-\d{2}$/.test(expected)||Number.isNaN(Date.parse(expected+"T00:00:00Z")))throw new Error("Data row "+(index+1)+": expected_close_date must be YYYY-MM-DD."); if(!/^[A-Z]{3}$/.test(currency))throw new Error("Data row "+(index+1)+": currency must be a three-letter code."); if(actual&&(!/^\d{4}-\d{2}-\d{2}$/.test(actual)||Number.isNaN(Date.parse(actual+"T00:00:00Z"))))throw new Error("Data row "+(index+1)+": actual_close_date must be YYYY-MM-DD when provided."); if(stage.toLowerCase()==="won"&&!actual)throw new Error("Data row "+(index+1)+": won deals need an actual_close_date."); ids.add(id);currencies.add(currency);deals.push({id,company,stage,amount,expected,currency,actual});});
+  if(currencies.size!==1)throw new Error("Use one explicit currency per deal CSV; mixed currencies are not comparable.");
+  return {deals,currency:[...currencies][0]};
+}
+
 export function labelMonth(period, includeYear=false) {
   return new Intl.DateTimeFormat("en", {month:"short", ...(includeYear?{year:"numeric"}:{}),timeZone:"UTC"})
     .format(new Date(Date.UTC(Math.floor(period/12),period%12,1)));

@@ -12,6 +12,7 @@ function EmailGenerator() {
   const { leadId } = useParams();
   const location = useLocation();
   const selectedLead = location.state?.lead;
+  const suggestedDraft = location.state?.suggestedDraft;
 
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
@@ -20,6 +21,8 @@ function EmailGenerator() {
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState("idle"); // "idle" | "saving" | "saved" | "error"
   const [statusMessage, setStatusMessage] = useState("");
+  const [pendingSuggestion,setPendingSuggestion] = useState(null);
+  const [aiBusy,setAiBusy] = useState(false);
 
   const editorRef = useRef(null);
   const isHydratingRef = useRef(false);
@@ -39,6 +42,18 @@ function EmailGenerator() {
     setCharCount(text.length);
     setWordCount(getWordCount(text));
   }, []);
+
+  const applySuggestedDraft = useCallback((draft) => {
+    if (!draft || !editorRef.current) return;
+    isHydratingRef.current = true;
+    setSubject(draft.subject || "");
+    editorRef.current.innerText = draft.body || "";
+    syncCounts();
+    setPendingSuggestion(null);
+    setSaveState("idle");
+    setStatusMessage(draft.source==="gemini_opt_in"?"Gemini draft applied. Review and edit before saving; nothing has been sent.":"Local template applied. Review and edit before saving; nothing has been sent.");
+    isHydratingRef.current = false;
+  }, [syncCounts]);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
@@ -118,6 +133,7 @@ function EmailGenerator() {
   useEffect(() => {
     hasUserEditedRef.current = false;
     setSaveState("idle");
+    setPendingSuggestion(suggestedDraft || null);
 
     if (selectedLead?.email) {
       setTo(selectedLead.email);
@@ -129,6 +145,7 @@ function EmailGenerator() {
     }
 
     const fetchExistingOutreach = async () => {
+      let hasSavedPlan = false;
       setLoading(true);
       setStatusMessage("");
       isHydratingRef.current = true;
@@ -141,6 +158,7 @@ function EmailGenerator() {
         if (res.ok) {
           const data = await res.json();
           if (data?.plan) {
+            hasSavedPlan = true;
             setSubject(data.plan.subject || "");
             if (editorRef.current && data.plan.email_body) {
               editorRef.current.innerHTML = data.plan.email_body.replace(
@@ -157,11 +175,12 @@ function EmailGenerator() {
         syncCounts();
         isHydratingRef.current = false;
         setLoading(false);
+        if (!hasSavedPlan && suggestedDraft) applySuggestedDraft(suggestedDraft);
       }
     };
 
     fetchExistingOutreach();
-  }, [leadId, selectedLead, syncCounts]);
+  }, [leadId, selectedLead, suggestedDraft, syncCounts, applySuggestedDraft]);
 
   const handleSubjectChange = (e) => {
     const nextSubject = e.target.value;
@@ -322,6 +341,19 @@ ${editor.innerText}`;
     }
   };
 
+  const requestAiSuggestion = async () => {
+    if (!leadId || aiBusy) return;
+    setAiBusy(true);
+    try {
+      const response=await fetch(`${API_BASE}/auth/outreach/${leadId}/suggested-draft`,{method:"POST",headers:getAuthHeaders(),credentials:"include"});
+      if (!response.ok) throw new Error();
+      const draft=await response.json();
+      setPendingSuggestion(draft);
+      setStatusMessage(draft.source==="gemini_opt_in"?"AI draft is ready to review. It has not been saved or sent.":"AI draft is unavailable; a local template is ready instead.");
+    } catch { setStatusMessage("AI draft is unavailable; keep editing the local template."); }
+    finally { setAiBusy(false); }
+  };
+
   return (
     <div className="email-page">
       <div className="email-generator">
@@ -367,6 +399,17 @@ ${editor.innerText}`;
             {statusMessage}
           </p>
         )}
+
+        {leadId && <div className="email-actions" style={{marginBottom:"1rem"}}>
+          <button className="button-secondary" type="button" disabled={aiBusy} onClick={requestAiSuggestion}>{aiBusy?"Requesting AI draft...":"Request AI draft (opt-in)"}</button>
+        </div>}
+        {pendingSuggestion && <section className="surface" style={{padding:".85rem",marginBottom:"1rem"}}>
+          <strong>Suggested next action: {pendingSuggestion.next_action || pendingSuggestion.action}</strong>
+          <p>Source: {pendingSuggestion.source==="gemini_opt_in"?"Gemini (opt-in)":"Local rule-based template"}. Your current draft is unchanged.</p>
+          <p><strong>{pendingSuggestion.subject}</strong></p>
+          <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{pendingSuggestion.body}</p>
+          <div className="email-actions"><button className="button-secondary" type="button" onClick={()=>applySuggestedDraft(pendingSuggestion)}>Use suggested draft</button></div>
+        </section>}
 
         <div className="email-form">
           {/* Recipient */}

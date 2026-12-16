@@ -1,17 +1,17 @@
 .page {
   display: grid;
   gap: 1.5rem;
-  --crm-blue: #2356ff;
-  --crm-blue-hover: #1a43cc;
-  --crm-ice: #ddf6fd;
-  --crm-ice-ink: #0f3d68;
+  --crm-blue: var(--accent);
+  --crm-blue-hover: var(--accent-hover);
+  --crm-ice: var(--accent-soft);
+  --crm-ice-ink: var(--accent-ink);
 }
 
 :global([data-theme="dark"]) .page {
-  --crm-blue: #5a82ff;
-  --crm-blue-hover: #799bff;
-  --crm-ice: #14324a;
-  --crm-ice-ink: #b9e8fa;
+  --crm-blue: var(--accent);
+  --crm-blue-hover: var(--accent-hover);
+  --crm-ice: var(--accent-soft);
+  --crm-ice-ink: var(--accent-ink);
 }
 
 .headerRow {
@@ -28,7 +28,7 @@
   border-radius: 0.5rem;
   border: 1px solid var(--crm-blue);
   background: var(--crm-blue);
-  color: #ffffff;
+  color: #093429;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;

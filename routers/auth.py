@@ -1,4 +1,5 @@
 import os
+from hashlib import sha256
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
@@ -7,6 +8,7 @@ from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
+from local_preview import LOCAL_PREVIEW_DEFAULT_EMAIL, local_preview_enabled
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 password_hash = PasswordHash.recommended()
@@ -27,6 +29,14 @@ class Account(BaseModel):
 
 
 def demo_credentials():
+    if local_preview_enabled():
+        email = os.getenv("SALESGENIE_PREVIEW_EMAIL", LOCAL_PREVIEW_DEFAULT_EMAIL).strip().lower()
+        password = os.getenv("SALESGENIE_PREVIEW_PASSWORD", "")
+        if not email or not password:
+            raise HTTPException(503, "Set SALESGENIE_PREVIEW_PASSWORD before starting the local preview.")
+        # This deterministic, process-local key exists only while explicit preview mode is enabled.
+        signing_key = sha256(f"salesgenie-local-preview:{password}".encode()).hexdigest()
+        return email, password_hash.hash(password), signing_key
     email = os.getenv("DEMO_LOGIN_EMAIL", "").strip().lower()
     hashed_password = os.getenv("DEMO_LOGIN_PASSWORD_HASH", "")
     signing_key = os.getenv("JWT_SECRET_KEY", "")

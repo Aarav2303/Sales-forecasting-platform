@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { API_BASE } from "../api/baseUrl";
+import { leadPriority } from "./leadPriority";
+import { suggestLeadOutreach } from "./leadOutreachSuggestion";
 
 function formatApiError(errData) {
   if (!errData) return "Failed to add lead.";
@@ -121,6 +123,10 @@ function LeadsPage() {
       },
     });
   };
+  const handleSuggestOutreach = (lead) => {
+    const priority=leadPriority(lead);
+    navigate(`/Outreach/${lead.id}`, {state:{lead:{...lead,name:lead.company_name||lead.contact_person||`Lead #${lead.id}`},suggestedDraft:suggestLeadOutreach(lead,priority)}});
+  };
 
   const visibleLeads = query ? leads.filter(lead => [lead.company_name, lead.contact_person, lead.email, lead.industry].some(value => String(value ?? "").toLowerCase().includes(query))) : leads;
   return (
@@ -189,25 +195,31 @@ function LeadsPage() {
                   <th scope="col">Industry</th>
                   <th scope="col">Email</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Priority</th>
                   <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleLeads.map((lead) => (
-                  <tr key={lead.id}>
-                    <td className="lead-id">{lead.id}</td>
-                    <th scope="row">{lead.company_name || "—"}</th>
-                    <td>{lead.contact_person || "—"}</td>
-                    <td>{lead.industry || "—"}</td>
-                    <td className="lead-email">{lead.email}</td>
-                    <td><span className="lead-status">{lead.status}</span></td>
-                    <td>
+                {visibleLeads.map((lead) => {
+                  const priority=leadPriority(lead);
+                  return <tr key={lead.id}>
+                    <td className="lead-id" data-label="Lead ID">{lead.id}</td>
+                    <th scope="row" data-label="Company">{lead.company_name || "—"}</th>
+                    <td data-label="Contact">{lead.contact_person || "—"}</td>
+                    <td data-label="Industry">{lead.industry || "—"}</td>
+                    <td className="lead-email" data-label="Email">{lead.email}</td>
+                    <td data-label="Status"><span className="lead-status">{lead.status}</span></td>
+                    <td className="lead-priority" data-label="Priority"><strong className={"lead-priority-label "+priority.label.toLowerCase().replace(/\s+/g,"-")}>{priority.label} · {priority.points}/{priority.maximum}</strong><span>Rule-based priority, not conversion probability.</span><details><summary>Score breakdown</summary><ul>{priority.rules.map(rule=><li key={rule.label} data-missing={rule.missing}><strong>{rule.label}: {rule.points}/{rule.max}</strong><span>{rule.observed}</span>{rule.missing&&<small>Missing evidence</small>}</li>)}</ul></details><small>Next: {priority.action}</small></td>
+                    <td data-label="Action">
                       <button className="button-secondary" type="button" onClick={() => handleOpenOutreach(lead)}>
                         Open outreach
                       </button>
+                      <button className="button-secondary lead-suggest" type="button" onClick={() => handleSuggestOutreach(lead)}>
+                        Suggest action &amp; draft
+                      </button>
                     </td>
-                  </tr>
-                ))}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>

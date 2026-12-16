@@ -90,7 +90,7 @@
 
 .form-group input:focus {
   border-color: var(--accent-ink);
-  box-shadow: 0 0 0 3px #126b6220;
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent);
 }
 
 /* Editor */

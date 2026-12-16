@@ -69,7 +69,7 @@ export default function MeetingSummary({ leadId }) {
   }
 
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-theme-line bg-surface p-5 shadow-sm">
+    <section className="meeting-summary min-w-0 space-y-4 rounded-xl border border-theme-line bg-surface p-5 shadow-sm">
       <h2 className="text-base font-semibold text-ink">Meeting Summary</h2>
 
       <form onSubmit={generateSummary} className="space-y-3">

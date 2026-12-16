@@ -40,9 +40,9 @@ export default function CrmIntegrationPage() {
   return (
     <main className="workspace-page crm-demo space-y-5">
       <header className="page-heading"><h1>HubSpot contacts</h1></header>
-      <p className="count-label" role="status">{mode ? modeLabel(mode) : "Connection unchecked"}</p>
-      {error && <p role="alert" className="text-danger">{error}</p>}
-      <div className="flex flex-wrap gap-3">
+      <p className="count-label crm-connection-status" role="status">{mode ? modeLabel(mode) : "Connection unchecked"}</p>
+      {error && <p role="alert" className="text-danger crm-feedback">{error}</p>}
+      <div className="flex flex-wrap gap-3 crm-actions">
         <button className="button-secondary" disabled={busy} onClick={() => run(async () => {
           setMode(null);
           setPreview(null);
@@ -67,7 +67,7 @@ export default function CrmIntegrationPage() {
       </div>
       <HubSpotAddContact mode={mode} canWrite={canWrite}/>
       {preview && (
-        <section className="surface space-y-2">
+        <section className="surface space-y-2 crm-preview">
           <h2 className="font-semibold">Contact preview</h2>
           <p>First batch of up to 25 contacts. {preview.skipped} missing a usable or unique email.</p>
           <ul className="list-disc pl-6">
@@ -79,8 +79,8 @@ export default function CrmIntegrationPage() {
           </ul>
         </section>
       )}
-      {result && <p role="status">{summary(result)}. <Link className="font-semibold text-accent-ink underline" to="/Leads/">View Leads</Link></p>}
-      <section className="surface space-y-2">
+      {result && <p role="status" className="crm-feedback">{summary(result)}. <Link className="font-semibold text-accent-ink underline" to="/Leads/">View Leads</Link></p>}
+      <section className="surface space-y-2 crm-sync-logs">
         <h2 className="font-semibold">Sync logs</h2>
         {runs.length ? (
           <ul className="space-y-1">

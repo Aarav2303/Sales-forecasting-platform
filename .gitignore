@@ -1,4 +1,7 @@
 .env
+.env.local
+.local/
+frontend/.vite-presentation-cache/
 venv/
 venv_linux/
 fast.api/
