@@ -6,6 +6,8 @@ import "./WorkspaceChrome.css";
 
 const icons = {
   moon:"M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z",
+  mobile:"M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M10 18h4",
+  collapse:"M14 6l-6 6 6 6 M20 4v16",
   sun:"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
   report:"M6 3h9l4 4v14H6z M14 3v5h5M9 12h7m-7 4h7",
   bell:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0",
@@ -27,9 +29,9 @@ const groups=[
   {name:"Sales tools",links:[["/Leads/","Leads","leads"],["/outreach/","Outreach","outreach"],["/conversations","Conversations","conversations"]]},
   {name:"Integrations",links:[["/crm","HubSpot","hubspot"],["/crm-activity","CRM Activity","activity"]]},
 ];
-export default function Navbar() {
+export default function Navbar({collapsed,onToggleCollapsed}) {
   return <aside className="navbar ws-sidebar"><div className="navbar-inner">
-    <Link className="brand ws-brand" to="/"><span className="ws-brand-mark" aria-hidden="true"><Icon name="forecast"/></span><span>Sales Forecasting<small>WORKSPACE</small></span></Link>
+    <div className="ws-brand-row"><Link className="brand ws-brand" to="/"><span className="ws-brand-mark" aria-hidden="true"><Icon name="forecast"/></span><span>Sales Forecasting<small>WORKSPACE</small></span></Link><button className="ws-sidebar-toggle" type="button" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"} aria-pressed={collapsed} onClick={onToggleCollapsed}><Icon name="collapse"/></button></div>
     <nav className="nav-links" aria-label="Main navigation">{groups.map(group=><div className="ws-nav-group" key={group.name}><span className="ws-nav-label">{group.name}</span>{group.links.map(([to,label,icon])=><NavLink key={to} end={to==="/crm"} to={to}><Icon name={icon}/><span>{label}</span></NavLink>)}</div>)}</nav>
   </div></aside>;
 }
@@ -102,7 +104,7 @@ function NotificationAction() {
 }
 
 
-export function WorkspaceTopbar({email,darkMode,onToggleTheme,onSignOut,signingOut}) {
+export function WorkspaceTopbar({email,darkMode,onToggleTheme,mobileView,onToggleMobileView,onSignOut,signingOut}) {
   const location=useLocation();
   const current=location.pathname.toLowerCase().replace(/\/$/,"");
   const target=current==="/dashboard"?"/Dashboard/":"/Leads/";
@@ -112,6 +114,7 @@ export function WorkspaceTopbar({email,darkMode,onToggleTheme,onSignOut,signingO
   return <header className="ws-topbar">
     <SearchBox key={location.pathname+location.search} query={query} target={target}/>
     <div className="ws-account-tools">
+      <button className="ws-mobile-toggle" type="button" aria-pressed={mobileView} onClick={onToggleMobileView}><Icon name="mobile"/><span>{mobileView?"Desktop view":"Mobile view"}</span></button>
       <button className="ws-icon-button" type="button" aria-pressed={darkMode} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} title={darkMode?"Switch to light mode":"Switch to dark mode"} onClick={onToggleTheme}><Icon name={darkMode?"sun":"moon"}/></button>
       <ReportAction/>
       <NotificationAction/>

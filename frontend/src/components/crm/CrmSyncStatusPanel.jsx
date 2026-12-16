@@ -44,7 +44,7 @@ export default function CrmSyncStatusPanel({
   const items = syncStatuses.length > 0 ? syncStatuses : FALLBACK_STATUSES;
 
   return (
-    <div className="bg-surface border border-theme-line rounded-xl p-5 shadow-sm space-y-4">
+    <div className="crm-sync-status bg-surface border border-theme-line rounded-xl p-5 shadow-sm space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-ink">

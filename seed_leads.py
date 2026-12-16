@@ -1,4 +1,4 @@
-from database import SessionLocal
+from database import SessionLocal, engine
 import models
 
 SAMPLE_LEADS = [
@@ -40,6 +40,8 @@ SAMPLE_LEADS = [
 
 
 def seed():
+    # Make a fresh isolated preview database usable without requiring a prior API start.
+    models.Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         added = 0

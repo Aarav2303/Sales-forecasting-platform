@@ -8,6 +8,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from database import get_db
+from local_preview import local_preview_enabled
 from models import HubSpotImportRun, Lead
 from routers.auth import current_account
 
@@ -36,6 +37,8 @@ router = APIRouter(
 
 
 def read_contacts(limit: int = BATCH_SIZE):
+    if local_preview_enabled():
+        return "sandbox", SAMPLE_CONTACTS[:limit]
     token = os.getenv("HUBSPOT_ACCESS_TOKEN", "").strip()
     if not token:
         return "sandbox", SAMPLE_CONTACTS[:limit]
@@ -170,6 +173,8 @@ class HubSpotContactInput(BaseModel):
 
 
 def hubspot_writes_enabled() -> bool:
+    if local_preview_enabled():
+        return False
     return os.getenv("HUBSPOT_CONTACT_WRITES_ENABLED", "").strip().lower() in {"1", "true"}
 
 

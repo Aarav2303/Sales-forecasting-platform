@@ -62,7 +62,7 @@ export default function ConversationsPage() {
   };
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page conversation-page">
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="page-heading">
           <div>
@@ -76,7 +76,7 @@ export default function ConversationsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start conversation-cards">
           {/* Left Slot: CRM Sync Status */}
           <div>
             <CrmSyncStatusPanel

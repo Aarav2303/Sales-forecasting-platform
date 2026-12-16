@@ -67,6 +67,12 @@ class OutreachPlanResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class OutreachDraftSuggestion(BaseModel):
+    next_action: str = Field(min_length=1, max_length=180)
+    subject: str = Field(min_length=1, max_length=180)
+    body: str = Field(min_length=1, max_length=2400)
+    source: str
+
 
 # --- Milestone 2: LeadScore Schemas ---
 class LeadScoreCreate(BaseModel):

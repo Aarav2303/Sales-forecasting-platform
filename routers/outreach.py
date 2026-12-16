@@ -7,8 +7,22 @@ import models
 import schema
 from api_service import generate_outreach_plan
 from database import get_db
+from outreach_ai_service import suggest
+from routers.auth import current_account
 
 router = APIRouter(prefix="/outreach", tags=["Outreach"])
+draft_router = APIRouter(prefix="/auth/outreach", tags=["Outreach"])
+
+@draft_router.post("/{lead_id}/suggested-draft", response_model=schema.OutreachDraftSuggestion, dependencies=[Depends(current_account)])
+def suggested_draft(lead_id: int, db: Session = Depends(get_db)):
+    lead=db.query(models.Lead).filter(models.Lead.id==lead_id).first()
+    if not lead: raise HTTPException(status_code=404, detail="Lead not found")
+    draft=suggest(lead)
+    if not draft:
+        company=lead.company_name or "your team"
+        contact=("Hi "+lead.contact_person+",") if lead.contact_person else "Hello,"
+        draft={"next_action":"Review and personalize this local template before sending.","subject":"A quick introduction for "+company,"body":contact+"\n\nI’m reaching out to introduce SalesGenie and learn whether a short conversation would be useful for "+company+".\n\nBest regards,","source":"local_template_fallback"}
+    return schema.OutreachDraftSuggestion(**draft)
 
 
 class OutreachBundleResponse(BaseModel):
