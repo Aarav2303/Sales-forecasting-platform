@@ -5,9 +5,11 @@ import tailwindcss from '@tailwindcss/vite'
 const demoTarget = process.env.DEMO_API_TARGET
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  ...(demoTarget ? {
-    cacheDir: '.vite-presentation-cache',
-    server: {
+  server: {
+    host: '127.0.0.1',
+    port: 5179,
+    strictPort: true,
+    ...(demoTarget ? {
       proxy: {
         '^/demo-api/': {
           target: demoTarget,
@@ -16,6 +18,9 @@ export default defineConfig({
           rewrite: path => path.replace(/^\/demo-api/, ''),
         },
       },
-    },
+    } : {}),
+  },
+  ...(demoTarget ? {
+    cacheDir: '.vite-presentation-cache',
   } : {}),
 })

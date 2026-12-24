@@ -1,18 +1,19 @@
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 import models
+from crm_display import utc_iso, simulation_title
 from database import get_db
-from routers.auth import current_account
+from routers.auth import WorkspacePrincipal, current_workspace
+from routers.workspace import get_workspace_lead_or_404
 
 # Keep CRM history under the existing JWT cookie's /auth scope.
 router = APIRouter(
     prefix="/auth/crm-activity",
     tags=["CRM Activity History"],
-    dependencies=[Depends(current_account)],
 )
 
 
@@ -21,8 +22,11 @@ def list_hubspot_import_runs(
     mode: Optional[str] = Query(default=None, description="Filter by mode: live or sandbox"),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
 ):
-    query = db.query(models.HubSpotImportRun)
+    query = db.query(models.HubSpotImportRun).filter(
+        models.HubSpotImportRun.workspace_id == principal.workspace_id
+    )
     if mode and mode.strip().lower() != "all":
         query = query.filter(models.HubSpotImportRun.mode == mode.strip().lower())
 
@@ -40,7 +44,7 @@ def list_hubspot_import_runs(
             "updated": run.updated_count,
             "skipped": run.skipped_count,
             "total_processed": run.created_count + run.updated_count + run.skipped_count,
-            "synced_at": run.synced_at.isoformat() if isinstance(run.synced_at, datetime) else str(run.synced_at),
+            "synced_at": utc_iso(run.synced_at) if isinstance(run.synced_at, datetime) else str(run.synced_at),
             "lead_id": None,
             "lead_name": None,
         }
@@ -55,10 +59,15 @@ def list_crm_activities(
     search: Optional[str] = Query(default=None, description="Search lead, title, or detail"),
     limit: int = Query(default=100, ge=1, le=300),
     db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
 ):
     activity_query = (
         db.query(models.ActivityLog, models.Lead)
         .join(models.Lead, models.ActivityLog.lead_id == models.Lead.id)
+        .filter(
+            models.ActivityLog.workspace_id == principal.workspace_id,
+            models.Lead.workspace_id == principal.workspace_id,
+        )
     )
     if lead_id is not None:
         activity_query = activity_query.filter(models.ActivityLog.lead_id == lead_id)
@@ -66,6 +75,10 @@ def list_crm_activities(
     sync_query = (
         db.query(models.CrmSyncLog, models.Lead)
         .join(models.Lead, models.CrmSyncLog.lead_id == models.Lead.id)
+        .filter(
+            models.CrmSyncLog.workspace_id == principal.workspace_id,
+            models.Lead.workspace_id == principal.workspace_id,
+        )
     )
     if lead_id is not None:
         sync_query = sync_query.filter(models.CrmSyncLog.lead_id == lead_id)
@@ -79,7 +92,7 @@ def list_crm_activities(
                 "record_id": act.id,
                 "source": "activity_log",
                 "activity_type": act.activity_type or "crm_sync",
-                "title": act.title,
+                "title": simulation_title(act.title) if act.activity_type in ("crm_sync", "crm_simulation") else act.title,
                 "detail": act.detail or "",
                 "badge": None,
                 "platform": None,
@@ -99,7 +112,7 @@ def list_crm_activities(
                 "record_id": sync.id,
                 "source": "crm_sync_log",
                 "activity_type": "crm_sync",
-                "title": sync.sync_status,
+                "title": simulation_title(sync.sync_status) if sync.crm_platform == "Local simulation" else sync.sync_status,
                 "detail": sync.detail or f"{sync.crm_platform} ({sync.badge})",
                 "badge": sync.badge,
                 "platform": sync.crm_platform,
@@ -141,7 +154,7 @@ def list_crm_activities(
         {
             **item,
             "occurred_at": (
-                item["occurred_at"].isoformat()
+                utc_iso(item["occurred_at"])
                 if isinstance(item["occurred_at"], datetime)
                 else str(item["occurred_at"])
             ),
@@ -151,20 +164,22 @@ def list_crm_activities(
 
 
 @router.get("/leads/{lead_id}")
-def get_lead_crm_activity(lead_id: int, db: Session = Depends(get_db)):
-    lead = db.query(models.Lead).filter(models.Lead.id == lead_id).first()
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead not found")
+def get_lead_crm_activity(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
+):
+    lead = get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
 
     activities = (
         db.query(models.ActivityLog)
-        .filter(models.ActivityLog.lead_id == lead.id)
+        .filter(models.ActivityLog.lead_id == lead.id, models.ActivityLog.workspace_id == principal.workspace_id)
         .order_by(models.ActivityLog.created_at.desc(), models.ActivityLog.id.desc())
         .all()
     )
     sync_logs = (
         db.query(models.CrmSyncLog)
-        .filter(models.CrmSyncLog.lead_id == lead.id)
+        .filter(models.CrmSyncLog.lead_id == lead.id, models.CrmSyncLog.workspace_id == principal.workspace_id)
         .order_by(models.CrmSyncLog.synced_at.desc(), models.CrmSyncLog.id.desc())
         .all()
     )
@@ -180,10 +195,10 @@ def get_lead_crm_activity(lead_id: int, db: Session = Depends(get_db)):
         "activities": [
             {
                 "id": a.id,
-                "title": a.title,
+                "title": simulation_title(a.title) if a.activity_type in ("crm_sync", "crm_simulation") else a.title,
                 "activity_type": a.activity_type,
                 "detail": a.detail,
-                "created_at": a.created_at.isoformat(),
+                "created_at": utc_iso(a.created_at),
             }
             for a in activities
         ],
@@ -194,7 +209,7 @@ def get_lead_crm_activity(lead_id: int, db: Session = Depends(get_db)):
                 "sync_status": s.sync_status,
                 "badge": s.badge,
                 "detail": s.detail,
-                "synced_at": s.synced_at.isoformat(),
+                "synced_at": utc_iso(s.synced_at),
             }
             for s in sync_logs
         ],

@@ -7,3 +7,6 @@ venv_linux/
 fast.api/
 __pycache__/
 *.pyc
+
+# Local external practice dataset; do not commit or redistribute.
+frontend/public/fp20-demo.local.json

@@ -1,8 +1,51 @@
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import String, Integer, ForeignKey, DateTime, Float, Text, Boolean
+from sqlalchemy import String, Integer, ForeignKey, DateTime, Float, Text, Boolean, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("provider", "provider_subject", name="uq_accounts_provider_subject"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class WorkspaceMembership(Base):
+    __tablename__ = "workspace_memberships"
+    __table_args__ = (UniqueConstraint("workspace_id", "account_id", name="uq_workspace_membership"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), nullable=False, index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class GoogleEmailInvitationBinding(Base):
+    """A one-time email invitation bound permanently to its first Google subject."""
+
+    __tablename__ = "google_email_invitation_bindings"
+    __table_args__ = (UniqueConstraint("email", name="uq_google_email_invitation_binding_email"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    redeemed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
 
 class Lead(Base):
     __tablename__ = "leads"
@@ -25,6 +68,7 @@ class Lead(Base):
     crm_source: Mapped[Optional[str]] = mapped_column(String(50), default="manual", nullable=True)
     crm_status: Mapped[Optional[str]] = mapped_column(String(50), default="new", nullable=True)
     last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
     
 
 
@@ -39,6 +83,7 @@ class CompanyAnalysis(Base):
     industry_analysis: Mapped[str] = mapped_column(String, nullable=True)
     qualification_score: Mapped[float] = mapped_column(Float, nullable=True)
     recommended_action: Mapped[str] = mapped_column(String, nullable=True)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 
 class OutreachPlan(Base):
@@ -58,6 +103,7 @@ class OutreachPlan(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 
 class LeadScore(Base):
@@ -74,6 +120,7 @@ class LeadScore(Base):
     priority: Mapped[str] = mapped_column(String(50), nullable=False)
     conversion_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 class CrmSyncLog(Base):
     __tablename__ = "crm_sync_logs"
@@ -85,6 +132,7 @@ class CrmSyncLog(Base):
     badge: Mapped[str] = mapped_column(String(50), default="Synced")
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     synced_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 
 class ActivityLog(Base):
@@ -96,6 +144,7 @@ class ActivityLog(Base):
     activity_type: Mapped[str] = mapped_column(String(100), default="crm_sync")
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 
 class CRMWebhookReceipt(Base):
@@ -115,6 +164,7 @@ class CRMWebhookEvent(Base):
     payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     processed: Mapped[bool] = mapped_column(Boolean, default=True)
     received_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)
 
 
 class HubSpotImportRun(Base):
@@ -126,3 +176,4 @@ class HubSpotImportRun(Base):
     updated_count: Mapped[int] = mapped_column(Integer, nullable=False)
     skipped_count: Mapped[int] = mapped_column(Integer, nullable=False)
     synced_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    workspace_id: Mapped[Optional[int]] = mapped_column(ForeignKey("workspaces.id"), nullable=True, index=True)

@@ -7,21 +7,23 @@ import models
 import schema
 from api_service import generate_outreach_plan
 from database import get_db
-from outreach_ai_service import suggest
-from routers.auth import current_account
+from outreach_ai_service import suggest, local_draft
+from routers.auth import WorkspacePrincipal, current_workspace, require_csrf
+from routers.workspace import get_workspace_lead_or_404
 
 router = APIRouter(prefix="/outreach", tags=["Outreach"])
 draft_router = APIRouter(prefix="/auth/outreach", tags=["Outreach"])
 
-@draft_router.post("/{lead_id}/suggested-draft", response_model=schema.OutreachDraftSuggestion, dependencies=[Depends(current_account)])
-def suggested_draft(lead_id: int, db: Session = Depends(get_db)):
-    lead=db.query(models.Lead).filter(models.Lead.id==lead_id).first()
-    if not lead: raise HTTPException(status_code=404, detail="Lead not found")
+@draft_router.post("/{lead_id}/suggested-draft", response_model=schema.OutreachDraftSuggestion)
+def suggested_draft(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(require_csrf),
+):
+    lead = get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
     draft=suggest(lead)
     if not draft:
-        company=lead.company_name or "your team"
-        contact=("Hi "+lead.contact_person+",") if lead.contact_person else "Hello,"
-        draft={"next_action":"Review and personalize this local template before sending.","subject":"A quick introduction for "+company,"body":contact+"\n\nI’m reaching out to introduce SalesGenie and learn whether a short conversation would be useful for "+company+".\n\nBest regards,","source":"local_template_fallback"}
+        draft=local_draft(lead)
     return schema.OutreachDraftSuggestion(**draft)
 
 
@@ -30,10 +32,10 @@ class OutreachBundleResponse(BaseModel):
     score: Optional[schema.LeadScoreResponse] = None
 
 
-def _build_bundle(db: Session, lead_id: int, plan: models.OutreachPlan) -> OutreachBundleResponse:
+def _build_bundle(db: Session, lead_id: int, workspace_id: int, plan: models.OutreachPlan) -> OutreachBundleResponse:
     latest_score = (
         db.query(models.LeadScore)
-        .filter(models.LeadScore.lead_id == lead_id)
+        .filter(models.LeadScore.lead_id == lead_id, models.LeadScore.workspace_id == workspace_id)
         .order_by(models.LeadScore.id.desc())
         .first()
     )
@@ -48,16 +50,18 @@ def create_or_regenerate_outreach(
     lead_id: int,
     payload: Optional[schema.OutreachPlanCreate] = Body(default=None),
     db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(require_csrf),
 ):
-    lead = db.query(models.Lead).filter(models.Lead.id == lead_id).first()
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead not found")
+    lead = get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
 
     request_data = payload or schema.OutreachPlanCreate()
 
     analysis = (
         db.query(models.CompanyAnalysis)
-        .filter(models.CompanyAnalysis.lead_id == lead_id)
+        .filter(
+            models.CompanyAnalysis.lead_id == lead_id,
+            models.CompanyAnalysis.workspace_id == principal.workspace_id,
+        )
         .order_by(models.CompanyAnalysis.id.desc())
         .first()
     )
@@ -96,7 +100,10 @@ def create_or_regenerate_outreach(
 
     existing_plan = (
         db.query(models.OutreachPlan)
-        .filter(models.OutreachPlan.lead_id == lead_id)
+        .filter(
+            models.OutreachPlan.lead_id == lead_id,
+            models.OutreachPlan.workspace_id == principal.workspace_id,
+        )
         .first()
     )
 
@@ -123,12 +130,16 @@ def create_or_regenerate_outreach(
             follow_up_timing=ai_data["follow_up_timing"],
             strategy=ai_data["strategy"],
             next_action=ai_data["next_action"],
+            workspace_id=principal.workspace_id,
         )
         db.add(plan_row)
 
     existing_score = (
         db.query(models.LeadScore)
-        .filter(models.LeadScore.lead_id == lead_id)
+        .filter(
+            models.LeadScore.lead_id == lead_id,
+            models.LeadScore.workspace_id == principal.workspace_id,
+        )
         .first()
     )
 
@@ -153,6 +164,7 @@ def create_or_regenerate_outreach(
             total_score=ai_data["total_score"],
             priority=ai_data["priority"],
             conversion_probability=ai_data.get("conversion_probability"),
+            workspace_id=principal.workspace_id,
         )
         db.add(score_row)
 
@@ -167,15 +179,23 @@ def create_or_regenerate_outreach(
 
 
 @router.get("/{lead_id}", response_model=OutreachBundleResponse)
-def get_outreach(lead_id: int, db: Session = Depends(get_db)):
+def get_outreach(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
+):
+    get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
     plan = (
         db.query(models.OutreachPlan)
-        .filter(models.OutreachPlan.lead_id == lead_id)
+        .filter(
+            models.OutreachPlan.lead_id == lead_id,
+            models.OutreachPlan.workspace_id == principal.workspace_id,
+        )
         .first()
     )
     if not plan:
         raise HTTPException(status_code=404, detail="No outreach plan found for this lead")
-    return _build_bundle(db, lead_id, plan)
+    return _build_bundle(db, lead_id, principal.workspace_id, plan)
 
 
 @router.put("/{lead_id}", response_model=OutreachBundleResponse)
@@ -183,10 +203,15 @@ def update_outreach(
     lead_id: int,
     payload: schema.OutreachPlanUpdate,
     db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(require_csrf),
 ):
+    get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
     plan = (
         db.query(models.OutreachPlan)
-        .filter(models.OutreachPlan.lead_id == lead_id)
+        .filter(
+            models.OutreachPlan.lead_id == lead_id,
+            models.OutreachPlan.workspace_id == principal.workspace_id,
+        )
         .first()
     )
     if not plan:
@@ -199,4 +224,4 @@ def update_outreach(
 
     db.commit()
     db.refresh(plan)
-    return _build_bundle(db, lead_id, plan)
+    return _build_bundle(db, lead_id, principal.workspace_id, plan)

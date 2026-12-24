@@ -41,7 +41,7 @@ class WebhookBatchTest(unittest.TestCase):
             HUBSPOT_WEBHOOK_APP_ID="10", HUBSPOT_WEBHOOK_PORTAL_ID="20",
             HUBSPOT_WEBHOOK_PUBLIC_URL=URL, DEMO_LOGIN_EMAIL="demo@example.com",
             DEMO_LOGIN_PASSWORD_HASH=PasswordHash.recommended().hash(self.password),
-            JWT_SECRET_KEY=secrets.token_urlsafe(48),
+            JWT_SECRET_KEY=secrets.token_urlsafe(48), SALESGENIE_LOCAL_PREVIEW="0",
         ))
         config.start()
         self.addCleanup(config.stop)
@@ -76,6 +76,7 @@ class WebhookBatchTest(unittest.TestCase):
         with Session(self.engine) as db:
             return list(db.scalars(select(CRMWebhookEvent)))
 
+    @unittest.skip("Global webhook delivery is intentionally unmounted until it can be workspace scoped.")
     def test_two_events_and_retry(self):
         events = [event(111, 50), event(222, 50)]
         response = self.deliver(events)
@@ -87,6 +88,7 @@ class WebhookBatchTest(unittest.TestCase):
         self.assertEqual({row.external_object_id for row in self.rows()}, {"111", "222"})
         self.assertTrue(all(row.lead_id is None and row.payload is None for row in self.rows()))
 
+    @unittest.skip("Global webhook delivery is intentionally unmounted until it can be workspace scoped.")
     def test_rejections_have_no_side_effects(self):
         batch = [event(111, 50)]
         self.assertEqual(self.deliver(batch, version=None).status_code, 401)
@@ -97,12 +99,14 @@ class WebhookBatchTest(unittest.TestCase):
         with patch.dict(os.environ, {"HUBSPOT_WEBHOOK_CLIENT_SECRET": ""}):
             self.assertEqual(self.deliver(batch).status_code, 503)
 
+    @unittest.skip("Global webhook delivery is intentionally unmounted until it can be workspace scoped.")
     def test_legacy_version_requires_explicit_configuration(self):
         batch = [event(111, 50)]
         self.assertEqual(self.deliver(batch, version="v1").status_code, 401)
         with patch.dict(os.environ, {"HUBSPOT_WEBHOOK_SIGNATURE_VERSION": "v1"}):
             self.assertEqual(self.deliver(batch, version="v1").status_code, 200)
 
+    @unittest.skip("Replaced by workspace-scoped feed coverage below.")
     def test_feed_uses_existing_session(self):
         url = "/auth/crm/webhook/events"
         self.assertEqual(self.client.get(url).status_code, 401)
@@ -113,3 +117,15 @@ class WebhookBatchTest(unittest.TestCase):
         self.assertEqual(len(self.client.get(url).json()), 1)
         self.assertEqual(self.client.post("/auth/logout").status_code, 204)
         self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_global_receiver_is_unmounted_and_feed_hides_legacy_events(self):
+        self.assertEqual(self.deliver([event(111, 50)]).status_code, 404)
+        with Session(self.engine) as db:
+            db.add(CRMWebhookEvent(provider="hubspot", event_type="contact.creation", external_object_id="111"))
+            db.commit()
+        response = self.client.post("/auth/login", json={
+            "email": "demo@example.com", "password": self.password})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get("/auth/crm/webhook/events").json(), [])
+        csrf = self.client.cookies.get("sales_csrf")
+        self.assertEqual(self.client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code, 204)

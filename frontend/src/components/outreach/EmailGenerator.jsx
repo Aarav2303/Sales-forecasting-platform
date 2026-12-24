@@ -2,6 +2,9 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { useParams, useLocation } from "react-router-dom";
 
 import { API_BASE } from "../../api/baseUrl";
+import { sessionHeaders } from "../../api/csrf";
+import { leadPriority } from "../../pages/leadPriority";
+import { suggestLeadOutreach } from "../../pages/leadOutreachSuggestion";
 
 function getWordCount(text) {
   const trimmed = (text || "").trim();
@@ -11,7 +14,9 @@ function getWordCount(text) {
 function EmailGenerator() {
   const { leadId } = useParams();
   const location = useLocation();
-  const selectedLead = location.state?.lead;
+  const stateLead = location.state?.lead;
+  const [resolvedLead,setResolvedLead]=useState(null);
+  const selectedLead=resolvedLead&&String(resolvedLead.id)===String(leadId)?resolvedLead:stateLead;
   const suggestedDraft = location.state?.suggestedDraft;
 
   const [to, setTo] = useState("");
@@ -23,19 +28,31 @@ function EmailGenerator() {
   const [statusMessage, setStatusMessage] = useState("");
   const [pendingSuggestion,setPendingSuggestion] = useState(null);
   const [aiBusy,setAiBusy] = useState(false);
+  const aiResultRef=useRef(null);
+  const shouldRevealAiRef=useRef(false);
+  useEffect(()=>{
+    if(!pendingSuggestion||!shouldRevealAiRef.current)return;
+    shouldRevealAiRef.current=false;
+    const frame=requestAnimationFrame(()=>{
+      const el=aiResultRef.current;
+      if(!el)return;
+      const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({block:'start',behavior:reduce?'instant':'smooth'});
+      el.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[pendingSuggestion]);
+  const [linkOpen,setLinkOpen]=useState(false);
+  const [linkUrl,setLinkUrl]=useState("");
+  const [linkError,setLinkError]=useState("");
+  const linkRangeRef=useRef(null);
 
   const editorRef = useRef(null);
   const isHydratingRef = useRef(false);
   const hasUserEditedRef = useRef(false);
   const autoSaveTimerRef = useRef(null);
 
-  const defaultMessage = `
-    Dear Sir/Madam,<br/><br/>
-    I hope you are doing well.<br/><br/>
-    I am writing to connect with you regarding a potential business opportunity.<br/><br/>
-    Looking forward to hearing from you.<br/><br/>
-    Best Regards
-  `;
+  const defaultMessage = "Hello,\n\nI am reaching out to learn whether a brief conversation would be useful.\n\nBest regards,";
 
   const syncCounts = useCallback(() => {
     const text = editorRef.current?.innerText || "";
@@ -55,13 +72,7 @@ function EmailGenerator() {
     isHydratingRef.current = false;
   }, [syncCounts]);
 
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
+  const getSessionHeaders = () => sessionHeaders({ "Content-Type": "application/json" });
 
   const persistOutreach = useCallback(
     async (nextSubject, nextBodyText, { manual = false } = {}) => {
@@ -80,7 +91,8 @@ function EmailGenerator() {
       try {
         const res = await fetch(`${API_BASE}/outreach/${leadId}`, {
           method: "PUT",
-          headers: getAuthHeaders(),
+          headers: getSessionHeaders(),
+          credentials: "include",
           body: JSON.stringify({
             subject: nextSubject,
             email_body: nextBodyText,
@@ -135,52 +147,44 @@ function EmailGenerator() {
     setSaveState("idle");
     setPendingSuggestion(suggestedDraft || null);
 
-    if (selectedLead?.email) {
-      setTo(selectedLead.email);
-    }
-
-    if (!leadId) {
-      syncCounts();
-      return;
-    }
-
-    const fetchExistingOutreach = async () => {
-      let hasSavedPlan = false;
-      setLoading(true);
-      setStatusMessage("");
-      isHydratingRef.current = true;
-
+    let active=true;
+    const controller=new AbortController();
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    setResolvedLead(null);setTo("");setSubject("");setStatusMessage("");
+    if(editorRef.current)editorRef.current.innerText=defaultMessage;
+    if (!leadId) {syncCounts();setLoading(false);isHydratingRef.current=false;return ()=>controller.abort();}
+    setLoading(true);isHydratingRef.current=true;
+    async function fetchExistingOutreach() {
       try {
-        const res = await fetch(`${API_BASE}/outreach/${leadId}`, {
-          headers: getAuthHeaders(),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.plan) {
-            hasSavedPlan = true;
-            setSubject(data.plan.subject || "");
-            if (editorRef.current && data.plan.email_body) {
-              editorRef.current.innerHTML = data.plan.email_body.replace(
-                /\n/g,
-                "<br/>"
-              );
-            }
+        const leadResponse=await fetch(`${API_BASE}/leads/${leadId}`,{headers:getSessionHeaders(),credentials:"include",signal:controller.signal});
+        if(!leadResponse.ok)throw new Error("Lead not available");
+        const lead=await leadResponse.json();
+        if(!active)return;
+        setResolvedLead({...lead,name:lead.company_name||lead.contact_person});
+        setTo(lead.email||"");
+        const draft=suggestedDraft||suggestLeadOutreach(lead,leadPriority(lead));
+        setSubject(draft.subject||"");
+        if(editorRef.current)editorRef.current.innerText=draft.body||defaultMessage;
+        const res=await fetch(`${API_BASE}/outreach/${leadId}`,{headers:getSessionHeaders(),credentials:"include",signal:controller.signal});
+        if(!active)return;
+        if(res.ok) {
+          const data=await res.json();
+          if(!active)return;
+          if(data?.plan) {
+            setSubject(data.plan.subject||"");
+            if(editorRef.current)editorRef.current.innerText=data.plan.email_body||"";
             setStatusMessage("Loaded saved outreach plan.");
-          }
-        }
-      } catch {
-        // Keep default draft if no saved plan exists yet
-      } finally {
-        syncCounts();
-        isHydratingRef.current = false;
-        setLoading(false);
-        if (!hasSavedPlan && suggestedDraft) applySuggestedDraft(suggestedDraft);
+          }else setStatusMessage("Personalized local template — review before saving. Nothing sent.");
+        }else setStatusMessage("Personalized local template — review before saving. Nothing sent.");
+      }catch {
+        if(active)setStatusMessage("Could not load the selected lead or its saved draft.");
+      }finally{
+        if(active){syncCounts();isHydratingRef.current=false;setLoading(false);}
       }
-    };
-
+    }
     fetchExistingOutreach();
-  }, [leadId, selectedLead, suggestedDraft, syncCounts, applySuggestedDraft]);
+    return ()=>{active=false;controller.abort();};
+  }, [leadId, stateLead, suggestedDraft, syncCounts]);
 
   const handleSubjectChange = (e) => {
     const nextSubject = e.target.value;
@@ -204,48 +208,78 @@ function EmailGenerator() {
 
     editor.focus();
 
-    if (command === "createLink") {
-      const url = window.prompt("Enter URL:");
-
-      if (url) {
-        try {
-          const parsedUrl = new URL(url);
-
-          if (
-            parsedUrl.protocol === "https:" ||
-            parsedUrl.protocol === "http:"
-          ) {
-            document.execCommand("createLink", false, url);
-          } else {
-            window.alert("Enter a valid HTTP or HTTPS URL.");
-          }
-        } catch {
-          window.alert("Enter a valid URL.");
-        }
-      }
-    } else {
-      document.execCommand(command, false, null);
+    if(command==="createLink") {
+      const selection=window.getSelection();
+      linkRangeRef.current=selection?.rangeCount&&editor.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():null;
+      setLinkUrl("");setLinkError("");setLinkOpen(true);
+      return;
     }
-
+    document.execCommand(command,false,null);
     handleEditorInput();
   };
+  function insertLink() {
+    let url;
+    try {url=new URL(linkUrl.trim());if(!["https:","http:"].includes(url.protocol))throw new Error();}
+    catch {setLinkError("Enter a valid HTTP or HTTPS URL.");return;}
+    const editor=editorRef.current;
+    if(!editor)return;
+    editor.focus();
+    const selection=window.getSelection();
+    let range=linkRangeRef.current;
+    if(!range||!editor.contains(range.startContainer)||!editor.contains(range.endContainer)){
+      range=document.createRange();range.selectNodeContents(editor);range.collapse(false);
+    }
+    selection.removeAllRanges();selection.addRange(range);
+    if(range.collapsed){
+      const anchor=document.createElement("a");anchor.href=url.href;anchor.textContent=url.href;range.insertNode(anchor);range.setStartAfter(anchor);range.collapse(true);selection.removeAllRanges();selection.addRange(range);
+    }else document.execCommand("createLink",false,url.href);
+    linkRangeRef.current=null;setLinkOpen(false);setLinkUrl("");setLinkError("");handleEditorInput();
+  }
 
-  // Copy email
+  // Copy rich text when the browser supports it; plain text is always provided too.
   const copyEmail = async () => {
     const editor = editorRef.current;
     if (!editor) return;
-
-    const email = `To: ${to}
-Subject: ${subject}
-
-${editor.innerText}`;
-
-    try {
-      await navigator.clipboard.writeText(email);
-      window.alert("Email copied successfully!");
-    } catch {
-      window.alert("Unable to copy email. Please check clipboard permissions.");
+    const plain=`To: ${to}\nSubject: ${subject}\n\n${editor.innerText}`;
+    const body=document.createDocumentFragment();
+    const allowed=new Set(["B","STRONG","I","EM","U","BR","DIV","P","UL","OL","LI","A","SPAN"]);
+    function clean(node,parent) {
+      if(node.nodeType===Node.TEXT_NODE){parent.append(document.createTextNode(node.textContent||""));return;}
+      if(node.nodeType!==Node.ELEMENT_NODE||["SCRIPT","STYLE","IFRAME","OBJECT"].includes(node.tagName))return;
+      const tag=node.tagName;
+      if(tag==="A"){
+        let href;try{href=new URL(node.getAttribute("href")||"");}catch{}
+        if(href&&["https:","http:"].includes(href.protocol)){
+          const anchor=document.createElement("a");anchor.href=href.href;parent.append(anchor);
+          for(const child of node.childNodes)clean(child,anchor);return;
+        }
+      }
+      if(allowed.has(tag)&&tag!=="A"){
+        const out=document.createElement(tag.toLowerCase());
+        if(tag==="SPAN"){
+          // Contenteditable can encode browser toolbar formatting in inline styles.
+          if(node.style.fontWeight==="bold"||Number(node.style.fontWeight)>=600)out.style.fontWeight="bold";
+          if(node.style.fontStyle==="italic")out.style.fontStyle="italic";
+          if(node.style.textDecorationLine.includes("underline")||node.style.textDecoration.includes("underline"))out.style.textDecoration="underline";
+        }
+        parent.append(out);for(const child of node.childNodes)clean(child,out);return;
+      }
+      for(const child of node.childNodes)clean(child,parent);
     }
+    const html=document.createElement("div");
+    for(const line of ["To: "+to,"Subject: "+subject]){
+      const row=document.createElement("div");row.textContent=line;html.append(row);
+    }
+    html.append(document.createElement("br"));for(const node of editor.childNodes)clean(node,body);html.append(body);
+    try {
+      if(typeof ClipboardItem!=="undefined"&&navigator.clipboard?.write){
+        await navigator.clipboard.write([new ClipboardItem({"text/plain":new Blob([plain],{type:"text/plain"}),"text/html":new Blob([html.innerHTML],{type:"text/html"})})]);
+        setStatusMessage("Email copied with formatting and links. Nothing sent.");
+        return;
+      }
+    }catch{/* plain-text fallback below */}
+    try{await navigator.clipboard.writeText(plain);setStatusMessage("Copied plain text; formatting is unavailable in this browser.");}
+    catch{setStatusMessage("Unable to copy email. Check clipboard permissions.");}
   };
 
   // Generate / Regenerate email via POST /outreach/{leadId}
@@ -258,13 +292,7 @@ ${editor.innerText}`;
 
     if (!leadId) {
       isHydratingRef.current = true;
-      editor.innerHTML = `
-        Dear Sir/Madam,<br/><br/>
-        I hope you are doing well.<br/><br/>
-        I am reaching out regarding ${serviceOffered}. I would appreciate the opportunity to connect with you and explore possible collaboration.<br/><br/>
-        Looking forward to your response.<br/><br/>
-        Best Regards
-      `;
+      editor.innerText="Hello,\n\nI am reaching out regarding "+serviceOffered+". Would a brief conversation be useful?\n\nBest regards,";
       syncCounts();
       isHydratingRef.current = false;
       return;
@@ -277,7 +305,8 @@ ${editor.innerText}`;
     try {
       const res = await fetch(`${API_BASE}/outreach/${leadId}`, {
         method: "POST",
-        headers: getAuthHeaders(),
+        headers: getSessionHeaders(),
+        credentials: "include",
         body: JSON.stringify({
           service_offered: serviceOffered,
           tone: "professional",
@@ -297,7 +326,7 @@ ${editor.innerText}`;
 
         setSubject(nextSubject);
         if (data.plan.email_body) {
-          editor.innerHTML = data.plan.email_body.replace(/\n/g, "<br/>");
+          editor.innerText = data.plan.email_body;
         }
         setStatusMessage("Generated new AI outreach plan.");
       }
@@ -345,48 +374,20 @@ ${editor.innerText}`;
     if (!leadId || aiBusy) return;
     setAiBusy(true);
     try {
-      const response=await fetch(`${API_BASE}/auth/outreach/${leadId}/suggested-draft`,{method:"POST",headers:getAuthHeaders(),credentials:"include"});
+      const response=await fetch(`${API_BASE}/auth/outreach/${leadId}/suggested-draft`,{method:"POST",headers:getSessionHeaders(),credentials:"include"});
       if (!response.ok) throw new Error();
       const draft=await response.json();
-      setPendingSuggestion(draft);
+      shouldRevealAiRef.current=true;
+       setPendingSuggestion(draft);
       setStatusMessage(draft.source==="gemini_opt_in"?"AI draft is ready to review. It has not been saved or sent.":"AI draft is unavailable; a local template is ready instead.");
     } catch { setStatusMessage("AI draft is unavailable; keep editing the local template."); }
     finally { setAiBusy(false); }
   };
 
   return (
-    <div className="email-page">
+    <main className="workspace-page outreach-page">
+      <header className="page-heading lead-title-row"><div><h1>Outreach</h1><p>{selectedLead?"Compose a draft for "+(selectedLead.name||selectedLead.company_name):"Create and edit outreach emails."}</p></div>{loading?<span role="status">Loading…</span>:saveState==="saving"?<span role="status">Saving…</span>:saveState==="saved"?<span role="status">Saved</span>:null}</header>
       <div className="email-generator">
-        {/* Header */}
-        <div className="email-header">
-          <div>
-            <h2>
-              Email Composer{" "}
-              {selectedLead
-                ? `— ${selectedLead.name}`
-                : leadId
-                ? `— Lead #${leadId}`
-                : ""}
-            </h2>
-            <p>Create and edit your outreach emails</p>
-          </div>
-
-          <div className="header-actions">
-            <span className="draft-badge">
-              {loading
-                ? "Loading..."
-                : saveState === "saving"
-                ? "Saving..."
-                : saveState === "saved"
-                ? "Saved"
-                : leadId
-                ? `Lead #${leadId}`
-                : "Email Draft"}
-            </span>
-
-          </div>
-        </div>
-
         {statusMessage && (
           <p
             className="status-banner"
@@ -403,11 +404,11 @@ ${editor.innerText}`;
         {leadId && <div className="email-actions" style={{marginBottom:"1rem"}}>
           <button className="button-secondary" type="button" disabled={aiBusy} onClick={requestAiSuggestion}>{aiBusy?"Requesting AI draft...":"Request AI draft (opt-in)"}</button>
         </div>}
-        {pendingSuggestion && <section className="surface" style={{padding:".85rem",marginBottom:"1rem"}}>
+        {pendingSuggestion && <section ref={aiResultRef} tabIndex={-1} className="surface scroll-mt-24" aria-label="Suggested AI outreach draft" style={{padding:".85rem",marginBottom:"1rem"}}>
           <strong>Suggested next action: {pendingSuggestion.next_action || pendingSuggestion.action}</strong>
           <p>Source: {pendingSuggestion.source==="gemini_opt_in"?"Gemini (opt-in)":"Local rule-based template"}. Your current draft is unchanged.</p>
           <p><strong>{pendingSuggestion.subject}</strong></p>
-          <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{pendingSuggestion.body}</p>
+          <p style={{whiteSpace:"pre-line",overflowWrap:"anywhere"}}>{pendingSuggestion.body}</p>
           <div className="email-actions"><button className="button-secondary" type="button" onClick={()=>applySuggestedDraft(pendingSuggestion)}>Use suggested draft</button></div>
         </section>}
 
@@ -478,9 +479,11 @@ ${editor.innerText}`;
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => formatText("createLink")}
                 >
-                  🔗 Link
+                  Link
                 </button>
               </div>
+
+              {linkOpen&&<div className="outreach-link-form"><label>Link URL<input type="url" aria-label="Link URL" value={linkUrl} onChange={e=>setLinkUrl(e.target.value)} placeholder="https://example.com"/></label><button className="button-secondary" type="button" onClick={insertLink}>Insert link</button><button className="button-secondary" type="button" onClick={()=>{setLinkOpen(false);setLinkError("");}}>Cancel</button>{linkError&&<span role="alert">{linkError}</span>}</div>}
 
               {/* Editable Email Body */}
               <div
@@ -489,9 +492,7 @@ ${editor.innerText}`;
                 contentEditable
                 suppressContentEditableWarning={true}
                 onInput={handleEditorInput}
-                dangerouslySetInnerHTML={{
-                  __html: defaultMessage,
-                }}
+                role="textbox" aria-label="Email body" aria-multiline="true"
               />
             </div>
           </div>
@@ -500,8 +501,8 @@ ${editor.innerText}`;
           <div className="editor-footer">
             <span>
               {leadId
-                ? "✨ Changes auto-save after you pause typing"
-                : "✏️ Edit your email before copying"}
+                ? "Changes auto-save after you pause typing"
+                : "Edit your email before copying"}
             </span>
             <span>
               {wordCount} words · {charCount} characters
@@ -515,7 +516,7 @@ ${editor.innerText}`;
               className="copy-button"
               onClick={copyEmail}
             >
-              📋 Copy Email
+              Copy Email
             </button>
 
             <button
@@ -524,7 +525,7 @@ ${editor.innerText}`;
               onClick={regenerateEmail}
               disabled={loading}
             >
-              {loading ? "Generating..." : "↻ Generate / Regenerate"}
+              {loading ? "Generating..." : "Generate / Regenerate"}
             </button>
 
             <button
@@ -537,7 +538,7 @@ ${editor.innerText}`;
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

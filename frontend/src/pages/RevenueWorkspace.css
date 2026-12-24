@@ -1,0 +1,133 @@
+.app-container .app-workspace > .workspace-page { width: 100%; max-width: 92rem; margin-inline: auto; }
+.app-container { --text-muted: #405854; }
+.app-container[data-theme="dark"] { --text-muted: #bfd5cb; }
+.revenue { display: grid; align-content: start; gap: 1rem; color: var(--ink); }
+.revenue h1 { font-size: clamp(1.7rem, 4cqi, 2.5rem); font-weight: 750; letter-spacing: -.04em; }
+.revenue h2 { font-size: 1.15rem; font-weight: 720; margin-bottom: .5rem; }
+.revenue .surface { padding: clamp(1rem, 2cqi, 1.5rem); }
+.revenue small,.revenue label,.revenue section > p { color: var(--ink); }
+.revenue label { display: grid; gap: .2rem; font-size: .85rem; font-weight: 600; }
+.revenue :is(select,input) { min-width: 0; border: 1px solid var(--input-line); border-radius: .5rem; padding: .5rem; background: var(--surface); color: var(--ink); }
+.revenue-row,.deal-form,.target-settings form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+.revenue-row h1 { margin-right: auto; align-self: center; }
+.revenue .button-primary { background: #126342; color: white; }
+.empty-revenue { text-align: center; }
+.empty-revenue p { margin-bottom: 1rem; }
+.revenue-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: .75rem; }
+.revenue-kpis article { border-top: 3px solid var(--accent); }
+.revenue-kpis strong { display: block; font-size: clamp(1.2rem, 2.5cqi, 2rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.revenue-grid { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(0,1fr); gap: 1rem; }
+.bar-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; font-size: .8rem; }
+.bar-legend span::before { content: ""; display: inline-block; width: .8rem; height: .8rem; margin-right: .35rem; }
+.bar-legend span:first-child::before,.revenue-track i:first-child { background: #158059; }
+.bar-legend span:last-child::before,.revenue-track i:last-child { background: repeating-linear-gradient(45deg,#8edab4 0 4px,#347958 4px 6px); }
+.month-row { display: grid; grid-template-columns: 3rem 1fr; align-items: start; margin: 1rem 0; }
+.revenue-track { display: flex; background: var(--canvas); border: 1px solid var(--line); border-radius: .35rem; overflow: hidden; height: 1.3rem; }
+.action-list { display: grid; gap: .65rem; max-height: 16rem; overflow: auto; }
+.action-list small { display: block; }
+.revenue :is(section,li) a:not([class]),.revenue > a { text-decoration: underline; color: var(--accent-ink); }
+.rank-row { display: flex; justify-content: space-between; gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.target-settings summary { cursor: pointer; }
+.target-settings form { margin-top: .75rem; }
+.deal-board { display: grid; grid-template-columns: repeat(6,minmax(12rem,1fr)); gap: .75rem; overflow-x: auto; padding-bottom: .75rem; }
+.deal-board section { background: var(--canvas); border: 1px solid var(--line); border-radius: .8rem; padding: .7rem; }
+.deal-board article { margin-block: .6rem; overflow-wrap: anywhere; }
+.deal-board [data-selected="true"] { outline: 2px solid var(--accent-ink); }
+.ws-action > .ws-avatar { cursor: pointer; list-style: none; }
+.ws-action[open] .ws-action-panel { z-index: 30; }
+.ws-action:has(.ws-icon-button[aria-label="Reports"]):not([open]) > summary:is(:hover,:focus-visible)::after { content: "Download reports"; position: absolute; top: 100%; right: 0; z-index: 30; background: #16372b; color: white; padding: .4rem; white-space: nowrap; border-radius: .4rem; }
+.app-workspace .pres-metric:nth-child(n) { --edge: var(--accent); }
+/* Keep the urgent-action region first in reading order, while retaining
+   the wider forecast chart on desktop. */
+.revenue-priorities { grid-template-areas: "forecast actions"; }
+.revenue-priorities .forecast-chart { grid-area: forecast; min-width: 0; }
+.revenue-priorities .today-actions { grid-area: actions; min-width: 0; }
+.today-actions .action-count { display: inline-block; background: var(--accent-soft); color: var(--accent-ink); border-radius: .5rem; padding: .1rem .4rem; font-size: .85rem; }
+.action-list { padding: .25rem; margin-inline: -.25rem; }
+.deal-board:focus-visible, .deal-board article:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.deal-board > section { min-width: 0; }
+.deal-board select { width: 100%; }
+.deal-board select[aria-disabled="true"] { cursor: wait; opacity: .7; }
+.deal-empty { margin: 0; }
+@container(max-width: 78rem) {
+  .deal-board { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container(max-width: 48rem) {
+  .deal-board { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .revenue-grid { grid-template-columns: 1fr; }
+  .revenue-priorities { grid-template-areas: "actions" "forecast"; }
+  .revenue-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .action-list { max-height: none; }
+}
+@container(max-width: 36rem) {
+  .revenue-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+  .revenue-row h1 { grid-column: 1 / -1; margin: 0; }
+  .revenue-row select { width: 100%; }
+  .revenue-row .button-primary { text-align: center; min-height: 2.75rem; }
+  .deal-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+  .deal-form .deal-account, .deal-form .button-primary { grid-column: 1 / -1; }
+  .deal-form :is(input,select) { width: 100%; }
+  .deal-form .button-primary { min-height: 2.75rem; }
+  .deal-board { grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+}
+
+/* Honest forecast presentation: the bars are absolute-value stacks, not progress tracks. */
+.revenue-track { background: transparent; border: 0; border-radius: 0; overflow: visible; gap: 0; }
+.revenue-track i { display:block; flex:none; }
+.bar-legend span:first-child::before,.revenue-track i:nth-child(1) { background:#158059; }
+.bar-legend span:nth-child(2)::before,.revenue-track i:nth-child(2) { background: repeating-linear-gradient(45deg,#8edab4 0 4px,#347958 4px 6px); }
+.bar-legend span:nth-child(3)::before,.revenue-track i:nth-child(3) { background: repeating-linear-gradient(45deg,#e5b46f 0 3px,#9a681c 3px 5px); }
+.risk-summary { font-weight:650; margin-block:.55rem; }
+.revenue-kpis article small { display:block; margin-top:.2rem; }
+.target-button { margin-top:.5rem; min-height:2.25rem; }
+.pipeline-weights { display:flex; flex-wrap:wrap; gap:.4rem .55rem; align-items:center; font-size:.8rem; }
+.pipeline-weights span { padding:.22rem .5rem; border:1px solid var(--line); background:var(--surface); border-radius:.4rem; white-space:nowrap; }
+.demo-source { font-size:.85rem; }
+.demo-source summary { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; cursor:pointer; width:fit-content; color:var(--accent-ink); text-decoration:underline; }
+.demo-source summary small { text-decoration:none; color:var(--text-muted); }
+.demo-source .surface { margin-top:.6rem; padding:1rem; }
+.demo-source p { margin:.5rem 0; line-height:1.5; }
+.demo-data-badge { background:var(--accent-soft); color:var(--accent-ink); padding:.28rem .55rem; border-radius:1rem; font-weight:700; text-decoration:none; }
+.deal-board { overflow:visible; }
+.deal-board section { display:flex; flex-direction:column; min-height:0; padding:0; overflow:hidden; }
+.deal-column-header { padding:.7rem .65rem; background:var(--surface); border-bottom:1px solid var(--line); flex:none; }
+.deal-column-header h2 { display:flex; align-items:center; justify-content:space-between; margin:0; gap:.3rem; font-size:.98rem; }
+.deal-column-total { display:block; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; margin-top:.16rem; }
+.deal-column-body { padding:.45rem; height:clamp(15rem,58vh,42rem); min-height:0; overflow:auto; scrollbar-gutter:stable; }
+.deal-column-body:focus-visible { outline:2px solid var(--accent-ink); outline-offset:-2px; }
+.deal-board article.surface { display:grid; gap:.3rem; padding:.65rem; margin:0 0 .5rem; border-radius:.55rem; }
+.deal-board article strong { font-size:.87rem; line-height:1.25; }
+.deal-board article p { margin:0; }
+.deal-board article .deal-value { font-size:.97rem; font-variant-numeric:tabular-nums; font-weight:750; }
+.deal-board article .deal-date { display:block; font-size:.73rem; line-height:1.25; color:var(--text-muted); }
+.deal-tag { display:block; width:fit-content; max-width:100%; font-size:.69rem; border-radius:.35rem; padding:.18rem .4rem; background:var(--accent-soft); color:var(--accent-ink); }
+.deal-tag.risk-tag { background:#f5dda8; color:#633c05; }
+.deal-board-toolbar { align-items:center; }
+.deal-board-toolbar select { width:auto; min-width:8rem; }
+.deal-board-toolbar .overdue-filter { display:flex; align-items:center; gap:.4rem; }
+.deal-board-caption { margin:0; font-size:.82rem; color:var(--text-muted); }
+.demo-deal-board { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+@container(max-width: 52rem) { .demo-deal-board { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container(max-width: 30rem) {
+  .demo-deal-board { grid-template-columns:1fr; }
+  .deal-board-toolbar .overdue-filter { align-self:center; }
+  .deal-column-body { height:clamp(12rem,45vh,24rem); }
+}
+
+/* Risk projection is a separate, thin bar on the same absolute-dollar scale. */
+.month-forecast-label { display:block; margin-top:.25rem; line-height:1.35; }
+.month-risk { margin-top:.35rem; }
+.month-risk-track { height:.38rem; margin-bottom:.12rem; }
+.month-risk-track i { display:block; height:100%; background:repeating-linear-gradient(45deg,#e5b46f 0 3px,#9a681c 3px 5px); border-radius:.12rem; }
+.month-risk small { font-size:.75rem; }
+.action-list.overdue-list { overflow:visible; max-height:none; }
+
+.demo-source summary { text-decoration:none; }
+.about-data-link { text-decoration:underline; }
+.revenue-kpis article .kpi-risk { color:#8a5100; font-weight:750; margin-top:.35rem; }
+.app-container[data-theme="dark"] .revenue-kpis article .kpi-risk { color:#f5c573; }
+.schedule-summary { font-variant-numeric:tabular-nums; }
+.schedule-panel .action-list { margin-block:.5rem; }
+
+.revenue .demo-source .demo-source-link { color:var(--accent-ink); font-weight:650; text-decoration:underline; text-underline-offset:.16em; display:inline-block; }
+.revenue .demo-source .demo-source-link:focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px; }
