@@ -19,7 +19,7 @@ def _parse_due_date(raw_date: Any) -> datetime | None:
     return None
 
 
-def get_follow_up_recommendations(db: Session) -> dict:
+def get_follow_up_recommendations(db: Session, workspace_id: int) -> dict:
     """
     Generate prioritized follow-up recommendations:
     1. Overdue meeting action items from MeetingSummary / Conversation.
@@ -30,13 +30,14 @@ def get_follow_up_recommendations(db: Session) -> dict:
     overdue_cutoff = now - timedelta(days=2)
     recommendations: list[dict] = []
 
-    leads = db.query(models.Lead).all()
+    leads = db.query(models.Lead).filter(models.Lead.workspace_id == workspace_id).all()
     lead_map = {lead.id: lead for lead in leads}
 
     # Preload latest score per lead
     latest_scores: dict[int, models.LeadScore] = {}
     all_scores = (
         db.query(models.LeadScore)
+        .filter(models.LeadScore.workspace_id == workspace_id)
         .order_by(models.LeadScore.lead_id, desc(models.LeadScore.created_at))
         .all()
     )
@@ -46,17 +47,25 @@ def get_follow_up_recommendations(db: Session) -> dict:
 
     # Preload leads that already have an outreach draft
     leads_with_outreach = {
-        row[0] for row in db.query(models.OutreachPlan.lead_id).distinct().all()
+        row[0]
+        for row in db.query(models.OutreachPlan.lead_id)
+        .filter(models.OutreachPlan.workspace_id == workspace_id)
+        .distinct()
+        .all()
     }
 
     # 1. Overdue meeting action items
     summaries = (
         db.query(conversation_models.MeetingSummary)
+        .filter(conversation_models.MeetingSummary.workspace_id == workspace_id)
         .order_by(desc(conversation_models.MeetingSummary.created_at))
         .all()
     )
     convo_map = {
-        c.id: c for c in db.query(conversation_models.Conversation).all()
+        c.id: c
+        for c in db.query(conversation_models.Conversation)
+        .filter(conversation_models.Conversation.workspace_id == workspace_id)
+        .all()
     }
 
     for summary in summaries:

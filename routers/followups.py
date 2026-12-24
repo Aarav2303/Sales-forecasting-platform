@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from followup_service import get_follow_up_recommendations
+from routers.auth import WorkspacePrincipal, current_workspace
 
 router = APIRouter(prefix="/followups", tags=["Follow-ups"])
 
@@ -14,8 +15,9 @@ def list_follow_up_recommendations(
         description="Optional filter: 'overdue_action_item' or 'missing_outreach'",
     ),
     db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
 ):
-    data = get_follow_up_recommendations(db)
+    data = get_follow_up_recommendations(db, principal.workspace_id)
     if category:
         filtered = [
             item for item in data["recommendations"] if item["category"] == category

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/client";
-import Navbar, { WorkspaceTopbar } from "../components/Navbar";
+import { API_BASE } from "../api/baseUrl";
+import Navbar, { WorkspaceTopbar, usePipelineSource } from "../components/Navbar";
 import "./EntryPages.css";
 
 const authOptions = {withCredentials:true};
@@ -25,10 +26,18 @@ export function Home() {
 export function Login() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [googleEnabled,setGoogleEnabled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const next = location.state?.from;
   const destination = typeof next==="string" && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/Dashboard/";
+  useEffect(()=>{
+    let active=true;
+    api.get("/auth/google/config")
+      .then(({data})=>{if(active)setGoogleEnabled(data?.enabled===true);})
+      .catch(()=>{if(active)setGoogleEnabled(false);});
+    return ()=>{active=false;};
+  },[]);
   async function signIn(e) {
     e.preventDefault();
     setBusy(true);
@@ -52,6 +61,7 @@ export function Login() {
         <label>Password <input name="password" type="password" autoComplete="current-password" maxLength={256} required/></label>
         {error && <p className="entry-error" role="alert">{error}</p>}
         <button className="entry-primary" type="submit" disabled={busy}>{busy?"Signing in…":"Continue to workspace →"}</button>
+        {googleEnabled&&<><p className="entry-divider">or</p><a className="entry-secondary" href={`${API_BASE}/auth/google/login`}>Continue with Google</a><small>Only authorized Google test accounts can create a new workspace.</small></>}
       </form>
     </section>
   </main></div>;
@@ -59,7 +69,6 @@ export function Login() {
 
 export function WorkspaceShell({theme,onToggleTheme,onClearDataset}) {
   const location = useLocation();
-  const [mobileView,setMobileView] = useState(false);
   const [sidebarCollapsed,setSidebarCollapsed] = useState(false);
   const glowRef = useRef(null);
   const glowFrame = useRef(0);
@@ -71,6 +80,7 @@ export function WorkspaceShell({theme,onToggleTheme,onClearDataset}) {
   function clearWorkspaceGlow(){const root=glowRef.current;if(root)delete root.dataset.pointerGlow;}
   const [gate,setGate] = useState("loading");
   const [email,setEmail] = useState("");
+  const {source:pipelineSource,selectSource}=usePipelineSource(email);
   const [attempt,retry] = useState(0);
   const [logoutBusy,setLogoutBusy] = useState(false);
   const [logoutError,setLogoutError] = useState(false);
@@ -100,8 +110,8 @@ export function WorkspaceShell({theme,onToggleTheme,onClearDataset}) {
   if (gate!=="allowed") return <div className="entry-page"><EntryHeader/><main className="entry-wrap">
     <section className="entry-preview">{gate==="loading"?<p role="status">Checking sign-in…</p>:<><h1>Can’t verify sign-in</h1><p role="alert">Check that the local backend is running, then retry.</p><button className="entry-primary" type="button" onClick={()=>{setGate("loading");retry(x=>x+1);}}>Retry</button></>}</section>
   </main></div>;
-  return <div ref={glowRef} className="app-container" data-theme={theme} data-mobile-view={mobileView} data-sidebar-collapsed={sidebarCollapsed} onPointerMove={trackWorkspaceGlow} onPointerLeave={clearWorkspaceGlow}>
-    <Navbar collapsed={sidebarCollapsed} onToggleCollapsed={()=>setSidebarCollapsed(value=>!value)}/>
-    <div className="app-workspace"><WorkspaceTopbar email={email} darkMode={theme==="dark"} onToggleTheme={onToggleTheme} mobileView={mobileView} onToggleMobileView={()=>setMobileView(value=>!value)} onSignOut={signOut} signingOut={logoutBusy}/>{logoutError&&<p className="workspace-page field-error" role="alert">Could not sign out. Try again.</p>}<Outlet/></div>
+  return <div ref={glowRef} className="app-container" data-theme={theme} data-sidebar-collapsed={sidebarCollapsed} onPointerMove={trackWorkspaceGlow} onPointerLeave={clearWorkspaceGlow}>
+    <Navbar pipelineSource={pipelineSource} collapsed={sidebarCollapsed} onToggleCollapsed={()=>setSidebarCollapsed(value=>!value)}/>
+    <div className="app-workspace"><WorkspaceTopbar pipelineSource={pipelineSource} onPipelineSource={selectSource} email={email} darkMode={theme==="dark"} onToggleTheme={onToggleTheme} onSignOut={signOut} signingOut={logoutBusy}/>{logoutError&&<p className="workspace-page field-error" role="alert">Could not sign out. Try again.</p>}<Outlet/></div>
   </div>;
 }

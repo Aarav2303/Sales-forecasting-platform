@@ -8,9 +8,11 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from database import get_db
-from local_preview import local_preview_enabled
-from models import HubSpotImportRun, Lead
-from routers.auth import current_account
+from crm_display import utc_iso
+from local_preview import local_preview_enabled, preview_live_integrations_enabled
+from models import HubSpotImportRun, Lead, Workspace
+from routers.workspace import get_workspace_lead_or_404
+from routers.auth import WorkspacePrincipal, current_workspace, require_csrf
 
 CONTACTS_URL = "https://api.hubapi.com/crm/v3/objects/contacts"
 PROPERTIES = "email,firstname,lastname,company,website,phone,industry"
@@ -31,16 +33,38 @@ def require_local_demo(request: Request):
         raise HTTPException(status_code=403, detail="HubSpot import is available on the local demo server.")
 
 
+def require_workspace_hubspot(
+    principal: WorkspacePrincipal = Depends(current_workspace),
+    db: Session = Depends(get_db),
+):
+    """Allow the explicitly assigned local demo owner only; never share a global token."""
+    configured = os.getenv("HUBSPOT_DEMO_WORKSPACE_ID", "").strip()
+    email = os.getenv("SALESGENIE_PREVIEW_EMAIL", "").strip().lower()
+    workspace = db.get(Workspace, principal.workspace_id)
+    if not (
+        local_preview_enabled() and configured == str(principal.workspace_id)
+        and email and principal.provider == "demo"
+        and (principal.email or "").lower() == email
+        and workspace and workspace.owner_account_id == principal.account_id
+    ):
+        raise HTTPException(503, "HubSpot is not configured for this workspace.")
+    return principal
+
+
 router = APIRouter(
-    prefix="/crm", tags=["HubSpot Import"], dependencies=[Depends(require_local_demo)]
+    prefix="/crm",
+    tags=["HubSpot Import"],
+    dependencies=[Depends(require_local_demo), Depends(require_workspace_hubspot)],
 )
 
 
 def read_contacts(limit: int = BATCH_SIZE):
-    if local_preview_enabled():
+    if local_preview_enabled() and not preview_live_integrations_enabled():
         return "sandbox", SAMPLE_CONTACTS[:limit]
     token = os.getenv("HUBSPOT_ACCESS_TOKEN", "").strip()
     if not token:
+        if preview_live_integrations_enabled():
+            raise HTTPException(503, "HubSpot access token is not configured.")
         return "sandbox", SAMPLE_CONTACTS[:limit]
 
     try:
@@ -94,7 +118,7 @@ def run_summary(run: HubSpotImportRun):
         "created": run.created_count,
         "updated": run.updated_count,
         "skipped": run.skipped_count,
-        "synced_at": run.synced_at.isoformat() + "Z",
+        "synced_at": utc_iso(run.synced_at),
     }
 
 
@@ -111,7 +135,10 @@ def preview():
 
 
 @router.post("/sync/contacts")
-def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
+def sync_contacts(
+    _payload: dict = Body(), db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(require_csrf),
+):
     mode, mapped, skipped = mapped_batch()
     # The existing Lead table allows duplicate emails. Serialize import writes
     # while choosing the oldest matching lead deterministically.
@@ -124,7 +151,7 @@ def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
     if mapped:
         matches = db.scalars(
             select(Lead)
-            .where(func.lower(func.trim(Lead.email)).in_(list(mapped)))
+            .where(Lead.workspace_id == principal.workspace_id, func.lower(func.trim(Lead.email)).in_(list(mapped)))
             .order_by(Lead.id)
         )
         for lead in matches:
@@ -134,7 +161,7 @@ def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
     for email, fields in mapped.items():
         lead = existing.get(email)
         if lead is None:
-            db.add(Lead(**fields))
+            db.add(Lead(**fields, workspace_id=principal.workspace_id, crm_source='hubspot' if mode == 'live' else 'sandbox'))
             created += 1
             continue
 
@@ -150,7 +177,8 @@ def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
         skipped += int(not changed)
 
     run = HubSpotImportRun(
-        mode=mode, created_count=created, updated_count=updated, skipped_count=skipped
+        mode=mode, created_count=created, updated_count=updated, skipped_count=skipped,
+        workspace_id=principal.workspace_id
     )
     db.add(run)
     db.flush()
@@ -160,8 +188,13 @@ def sync_contacts(_payload: dict = Body(), db: Session = Depends(get_db)):
 
 
 @router.get("/logs")
-def logs(db: Session = Depends(get_db)):
-    runs = db.scalars(select(HubSpotImportRun).order_by(HubSpotImportRun.id.desc()).limit(20))
+def logs(
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
+):
+    runs = db.scalars(select(HubSpotImportRun).where(
+        HubSpotImportRun.workspace_id == principal.workspace_id
+    ).order_by(HubSpotImportRun.id.desc()).limit(20))
     return [run_summary(run) for run in runs]
 
 
@@ -173,7 +206,7 @@ class HubSpotContactInput(BaseModel):
 
 
 def hubspot_writes_enabled() -> bool:
-    if local_preview_enabled():
+    if local_preview_enabled() and not preview_live_integrations_enabled():
         return False
     return os.getenv("HUBSPOT_CONTACT_WRITES_ENABLED", "").strip().lower() in {"1", "true"}
 
@@ -181,7 +214,7 @@ def hubspot_writes_enabled() -> bool:
 write_router = APIRouter(
     prefix="/auth/hubspot",
     tags=["HubSpot Contact Creation"],
-    dependencies=[Depends(require_local_demo), Depends(current_account)],
+    dependencies=[Depends(require_local_demo), Depends(require_workspace_hubspot), Depends(require_csrf)],
 )
 
 
@@ -217,3 +250,28 @@ def create_hubspot_contact(payload: HubSpotContactInput, request: Request):
     except (httpx.RequestError, ValueError, TypeError, KeyError) as exc:
         raise HTTPException(502, "HubSpot did not confirm creation. Check HubSpot before retrying.") from exc
     return {"id": str(contact_id), "destination": "hubspot"}
+
+
+@router.get("/contact-capability")
+def contact_capability():
+    return {"can_write": bool(os.getenv("HUBSPOT_ACCESS_TOKEN", "").strip()) and hubspot_writes_enabled()}
+
+
+@write_router.post("/leads/{lead_id}/contact", status_code=201)
+def create_contact_from_lead(
+    lead_id: int, request: Request,
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(require_csrf),
+):
+    lead = get_workspace_lead_or_404(db, principal.workspace_id, lead_id)
+    names = (lead.contact_person or "").strip().split(maxsplit=1)
+    try:
+        payload = HubSpotContactInput(
+            email=lead.email, firstname=names[0][:100] if names else "",
+            lastname=names[1][:100] if len(names) > 1 else "",
+            company=lead.company_name[:255],
+        )
+    except ValidationError:
+        raise HTTPException(422, "This lead does not have a usable contact email.") from None
+    # Create only: an existing email returns conflict, never overwrites a remote customer.
+    return create_hubspot_contact(payload, request)

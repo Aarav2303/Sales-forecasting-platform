@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { API_BASE } from "../api/baseUrl";
+import { sessionHeaders } from "../api/csrf";
 import { leadPriority } from "./leadPriority";
 import { suggestLeadOutreach } from "./leadOutreachSuggestion";
 
@@ -36,14 +37,9 @@ function LeadsPage() {
   const [status, setStatus] = useState("new");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showAdd,setShowAdd]=useState(()=>window.location.hash==="#add-lead-title");
 
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
+  const getSessionHeaders = () => sessionHeaders({ "Content-Type": "application/json" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,7 +47,8 @@ function LeadsPage() {
     async function loadLeads() {
       try {
         const response = await fetch(`${API_BASE}/leads/`, {
-          headers: getAuthHeaders(),
+          headers: getSessionHeaders(),
+          credentials: "include",
           signal: controller.signal,
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -84,7 +81,8 @@ function LeadsPage() {
     try {
       const res = await fetch(`${API_BASE}/leads/`, {
         method: "POST",
-        headers: getAuthHeaders(),
+        headers: getSessionHeaders(),
+        credentials: "include",
         body: JSON.stringify({
           company_name: companyName.trim(),
           contact_person: contactPerson.trim() || null,
@@ -105,7 +103,7 @@ function LeadsPage() {
       setContactPerson("");
       setIndustry("");
       setEmail("");
-      setStatus("new");
+      setStatus("new");setShowAdd(false);
     } catch (err) {
       setFormError(err.message || "Could not add lead.");
     } finally {
@@ -128,15 +126,12 @@ function LeadsPage() {
     navigate(`/Outreach/${lead.id}`, {state:{lead:{...lead,name:lead.company_name||lead.contact_person||`Lead #${lead.id}`},suggestedDraft:suggestLeadOutreach(lead,priority)}});
   };
 
-  const visibleLeads = query ? leads.filter(lead => [lead.company_name, lead.contact_person, lead.email, lead.industry].some(value => String(value ?? "").toLowerCase().includes(query))) : leads;
+  const visibleLeads = [...(query ? leads.filter(lead => [lead.company_name, lead.contact_person, lead.email, lead.industry].some(value => String(value ?? "").toLowerCase().includes(query))) : leads)].sort((a,b)=>leadPriority(b).points-leadPriority(a).points||String(a.company_name).localeCompare(String(b.company_name)));
   return (
     <main className="workspace-page leads-page">
-      <header className="page-heading">
-        <h1>Leads</h1>
-        <p>Manage your contacts and open a lead to start outreach.</p>
-      </header>
+      <header className="page-heading lead-title-row"><div><h1>Leads</h1><p>Manage your contacts and open a lead to start outreach.</p></div><button type="button" className="button-primary" aria-expanded={showAdd} onClick={()=>setShowAdd(v=>!v)}>{showAdd?"Close form":"+ Add lead"}</button></header>
 
-      <section className="surface lead-entry" aria-labelledby="add-lead-title">
+      {showAdd&&<section className="surface lead-entry" aria-labelledby="add-lead-title">
         <h2 id="add-lead-title">Add a lead</h2>
         <form className="lead-form" onSubmit={handleAddLead}>
           <label>
@@ -156,7 +151,7 @@ function LeadsPage() {
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label>
-            Status
+            Stage
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="new">New</option>
               <option value="contacted">Contacted</option>
@@ -168,7 +163,7 @@ function LeadsPage() {
           </button>
         </form>
         {formError && <p className="field-error" role="alert">{formError}</p>}
-      </section>
+      </section>}
 
       <section className="surface lead-directory" aria-labelledby="lead-directory-title">
         <header className="section-heading">
@@ -189,13 +184,12 @@ function LeadsPage() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Lead ID</th>
                   <th scope="col">Company</th>
                   <th scope="col">Contact</th>
                   <th scope="col">Industry</th>
                   <th scope="col">Email</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Priority</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col" aria-sort="descending">Priority <small className="lead-priority-note">Rule-based priority, not conversion probability.</small></th>
                   <th scope="col">Action</th>
                 </tr>
               </thead>
@@ -203,20 +197,19 @@ function LeadsPage() {
                 {visibleLeads.map((lead) => {
                   const priority=leadPriority(lead);
                   return <tr key={lead.id}>
-                    <td className="lead-id" data-label="Lead ID">{lead.id}</td>
                     <th scope="row" data-label="Company">{lead.company_name || "—"}</th>
                     <td data-label="Contact">{lead.contact_person || "—"}</td>
                     <td data-label="Industry">{lead.industry || "—"}</td>
-                    <td className="lead-email" data-label="Email">{lead.email}</td>
-                    <td data-label="Status"><span className="lead-status">{lead.status}</span></td>
-                    <td className="lead-priority" data-label="Priority"><strong className={"lead-priority-label "+priority.label.toLowerCase().replace(/\s+/g,"-")}>{priority.label} · {priority.points}/{priority.maximum}</strong><span>Rule-based priority, not conversion probability.</span><details><summary>Score breakdown</summary><ul>{priority.rules.map(rule=><li key={rule.label} data-missing={rule.missing}><strong>{rule.label}: {rule.points}/{rule.max}</strong><span>{rule.observed}</span>{rule.missing&&<small>Missing evidence</small>}</li>)}</ul></details><small>Next: {priority.action}</small></td>
-                    <td data-label="Action">
+                    <td className="lead-email" data-label="Email"><span title={lead.email}>{lead.email}</span></td>
+                    <td data-label="Stage"><span className="lead-status">{lead.status}</span></td>
+                    <td className="lead-priority" data-label="Priority"><strong className={"lead-priority-label "+priority.label.toLowerCase().replace(/\s+/g,"-")}>{priority.label} · {priority.points}/{priority.maximum}</strong><details><summary>Score breakdown</summary><ul>{priority.rules.map(rule=><li key={rule.label} data-missing={rule.missing}><strong>{rule.label}: {rule.points}/{rule.max}</strong><span>{rule.observed}</span>{rule.missing&&<small>Missing evidence</small>}</li>)}</ul></details><small>Next: {priority.action}</small></td>
+                    <td data-label="Action"><div className="lead-row-actions">
                       <button className="button-secondary" type="button" onClick={() => handleOpenOutreach(lead)}>
                         Open outreach
                       </button>
                       <button className="button-secondary lead-suggest" type="button" onClick={() => handleSuggestOutreach(lead)}>
                         Suggest action &amp; draft
-                      </button>
+                      </button></div>
                     </td>
                   </tr>;
                 })}

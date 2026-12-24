@@ -13,7 +13,7 @@ export default function RecentActivityTimeline({
             Recent Activity
           </h2>
           <p className="text-xs text-muted">
-            Live CRM sync &amp; engagement history
+            Workspace activity, including simulated CRM events
           </p>
         </div>
         <span className="px-2.5 py-0.5 text-xs font-medium rounded-full bg-canvas text-ink border border-theme-line">
@@ -35,7 +35,7 @@ export default function RecentActivityTimeline({
         <div className="p-4 rounded-lg border border-dashed border-theme-line text-center space-y-1">
           <p className="text-sm font-medium text-ink">No activity yet</p>
           <p className="text-xs text-muted">
-            Trigger a CRM sync on the left to record activity events.
+            Run a local simulation to record workflow activity.
           </p>
         </div>
       )}
@@ -48,7 +48,7 @@ export default function RecentActivityTimeline({
               <div className="p-3 rounded-lg bg-canvas border border-theme-line space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-ink">
-                    {entry.title}
+                    {entry.title || 'Simulated CRM workflow'}
                   </p>
                   {entry.created_at && (
                     <span className="text-[11px] text-muted shrink-0">
@@ -60,7 +60,7 @@ export default function RecentActivityTimeline({
                   )}
                 </div>
                 {entry.detail && (
-                  <p className="text-xs text-muted">{entry.detail}</p>
+                  <p className="text-xs text-muted">{entry.activity_type==='crm_sync'||entry.activity_type==='crm_simulation'?'Local simulation recorded; no external CRM write.':entry.detail}</p>
                 )}
               </div>
             </li>

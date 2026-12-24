@@ -1,35 +1,28 @@
 import api from "./client";
 
-function getAuthConfig() {
-  const token = localStorage.getItem("token");
-  return token
-    ? { headers: { Authorization: `Bearer ${token}` } }
-    : {};
-}
-
 export async function fetchCrmStatus(leadId) {
-  const response = await api.get(`/crm/status/${leadId}`, getAuthConfig());
+  const response = await api.get(`/crm/status/${leadId}`);
   return response.data;
 }
 
 export async function triggerCrmSync(leadId, payload = {}) {
-  const response = await api.post(`/crm/sync/${leadId}`, payload, getAuthConfig());
+  const response = await api.post(`/crm/sync/${leadId}`, payload);
   return response.data;
 }
 
 
 export async function fetchHubSpotConnection() {
-  return (await api.get("/crm/connection", getAuthConfig())).data;
+  return (await api.get("/crm/connection")).data;
 }
 
 export async function previewHubSpotContacts() {
-  return (await api.get("/crm/contacts/preview", getAuthConfig())).data;
+  return (await api.get("/crm/contacts/preview")).data;
 }
 
 export async function importHubSpotContacts() {
-  return (await api.post("/crm/sync/contacts", {}, getAuthConfig())).data;
+  return (await api.post("/crm/sync/contacts", {})).data;
 }
 
 export async function fetchHubSpotImportLogs() {
-  return (await api.get("/crm/logs", getAuthConfig())).data;
+  return (await api.get("/crm/logs")).data;
 }

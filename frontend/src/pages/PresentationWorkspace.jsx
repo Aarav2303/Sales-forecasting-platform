@@ -9,7 +9,7 @@ import "./PresentationWorkspace.css";
 import { API_BASE } from "../api/baseUrl";
 
 const sampleHistory = [84,90,89,97,101,105].map((units,i)=>({period:2026*12+6+i,units}));
-const headline = {dashboard:"Dashboard", prediction:"Sales Prediction", strategy:"Strategic Info"};
+const headline = {dashboard:"Demo dashboard", prediction:"Forecast", strategy:"Insights"};
 const integer = new Intl.NumberFormat("en-US");
 
 function forecast(history,n) {
@@ -27,7 +27,7 @@ function useLeads(enabled, revision) {
     const controller = new AbortController();
     let active = true;
     const load = async () => {
-      const res = await fetch(API_BASE + "/leads/", {signal:controller.signal});
+      const res = await fetch(API_BASE + "/leads/", {signal:controller.signal, credentials:"include"});
       if (!res.ok) throw new Error("Lead request failed");
       const leads = await res.json();
       if (!Array.isArray(leads)) throw new Error("Unexpected lead response");
@@ -113,7 +113,6 @@ const sampleLeads = sampleCompanies.flatMap(([company, counts]) =>
     Array.from({length:count}, () => ({company_name:company, status:sampleStatuses[index]}))
   )
 );
-const sampleFirst = import.meta.env.DEV && API_BASE.endsWith("/demo-api");
 
 
 function SalesSnapshot({dataset}) {
@@ -122,8 +121,8 @@ function SalesSnapshot({dataset}) {
   const total = history.reduce((sum,row)=>sum+row.units,0);
   return <section className="surface pres-card pres-sales-snapshot" aria-labelledby="sales-snapshot-title">
     <div className="pres-snapshot-head">
-      <div><h2 id="sales-snapshot-title">Sales Snapshot</h2><p>{dataset ? <>Source: <strong>{dataset.name}</strong></> : "Built-in sample sales history. Upload a CSV in Sales Prediction to use your own data."}</p></div>
-      <span className="count-label">{dataset?"Uploaded data":"Sample data"}</span>
+      <div><h2 id="sales-snapshot-title">Sales Snapshot</h2><p>{dataset ? <>Source: <strong>{dataset.name}</strong></> : "Built-in sample sales history. Upload a CSV in Forecast to use your own data."}</p></div>
+      <span className="count-label">{dataset?"Uploaded data":"Illustrative data"}</span>
     </div>
     <div className="pres-grid pres-snapshot-metrics">
       <Metric label="Total units sold" value={integer.format(total)} note={history.length+" months in this dataset"}/>
@@ -140,7 +139,7 @@ function Dashboard({dataset}) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q")?.trim().toLowerCase() ?? "";
   const [revision,refresh] = useState(0);
-  const [source,setSource] = useState(sampleFirst ? "maven" : "crm");
+  const [source,setSource] = useState("maven");
   const [filter,setFilter] = useState("all");
   const [sector,setSector] = useState("all");
   const [drill,setDrill] = useState(null);
@@ -165,9 +164,9 @@ function Dashboard({dataset}) {
   const retry = ()=>{setState({status:"loading",leads:[]});setFilter("all");refresh(v=>v+1);};
   return <>
     <div className="pres-tools">
-      <label>Data source <select value={source} onChange={e=>changeSource(e.target.value)}><option value="crm">Connected CRM</option><option value="maven">Maven B2B demo</option><option value="sample">Original sample leads</option></select></label>
+      <label>Data source <select value={source} onChange={e=>changeSource(e.target.value)}><option value="maven">Maven B2B demo</option><option value="sample">Original sample leads</option></select></label>
       {isMaven&&<label>Sector <select value={sector} onChange={e=>{setSector(e.target.value);setFilter("all");}}><option value="all">All sectors</option>{sectors.map(s=><option key={s}>{s}</option>)}</select></label>}
-      <label>{isMaven?"Deal stage":"Status"} <select value={activeFilter} onChange={e=>setFilter(e.target.value)}><option value="all">All stages</option>{statuses.map(s=><option key={s}>{s}</option>)}</select></label>
+      <label>{isMaven?"Deal stage":"Stage"} <select value={activeFilter} onChange={e=>setFilter(e.target.value)}><option value="all">All stages</option>{statuses.map(s=><option key={s}>{s}</option>)}</select></label>
       {isSample ? <span className="count-label">{isMaven?"Demo data · 150 opportunities":"Sample data · 30 synthetic leads"}</span> : <button type="button" className="button-secondary" onClick={retry}>Refresh leads</button>}
     </div>
     {query&&<p className="count-label" role="status">Search: {query} · {visible.length} matches</p>}
@@ -185,28 +184,37 @@ function Dashboard({dataset}) {
       {drill&&<aside className="surface pres-card pres-drill" aria-label="Matching records"><div className="pres-snapshot-head"><div><span className="scenario-kicker">CHART DRILL-DOWN</span><h2>{drill.value}</h2><p>Matching records under the active dashboard filters.</p></div><button className="button-secondary" type="button" onClick={()=>setDrill(null)}>Close</button></div><ul>{visible.filter(lead=>drill.kind==="status"?normalized(lead)===drill.value:lead.industry===drill.value).slice(0,12).map((lead,index)=><li key={lead.id??lead.email??index}><strong>{lead.company_name||"Unnamed company"}</strong><span>{lead.contact_person||lead.email||"Record details unavailable"}</span></li>)}</ul></aside>}
     </>}
     <SalesSnapshot dataset={dataset}/>
-    <div className="pres-tools"><Link className="button-primary" to="/sales-prediction">Open Sales Prediction →</Link><Link className="button-secondary" to="/Leads/">Open CRM lead directory</Link></div>
+    <div className="pres-tools"><Link className="button-primary" to="/sales-prediction">Open Forecast →</Link><Link className="button-secondary" to="/Leads/">Open CRM lead directory</Link></div>
   </>;
 }
 
 
 
-function ForecastChart({history, rows, isUploaded, capacity = null}) {
+function ForecastChart({history, rows, isUploaded, plans = []}) {
   const recent = history.slice(-6);
   const values = [...recent,...rows];
-  const peak = Math.max(1,capacity ?? 0,...values.map(r=>r.units));
+  const peak = Math.max(1,...plans.map(p=>p.capacity),...values.map(r=>r.units));
   const magnitude = 10 ** Math.floor(Math.log10(peak / 4));
   const step = Math.max(1,Math.ceil((peak / 4) / magnitude) * magnitude);
   const upper = step * 4;
   const coord = (entry,i)=>[58+(i*610/Math.max(1,values.length-1)),220-(entry.units/upper)*176];
   const line = (arr,start) => arr.map((entry,i)=>coord(entry,i+start).join(",")).join(" ");
   const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
-  return <div className="pres-chart"><svg viewBox="0 0 720 258" role="img" aria-label={(isUploaded?"Uploaded":"Sample")+(rows.length?" historical and projected sales units":" historical sales units")}>
+  return <div className="pres-chart"><svg viewBox="0 0 720 258" role="img" aria-label={(isUploaded?"Uploaded":"Illustrative")+(rows.length?" monthly sales units and projections":" monthly sales units")+plans.map(p=>", "+p.name+" "+p.capacity+" units").join("")}>
     {[0,step,2*step,3*step,upper].map(v=><g key={v}><line x1="58" x2="675" y1={coord({units:v},0)[1]} y2={coord({units:v},0)[1]} stroke="var(--line)"/><text x="8" y={coord({units:v},0)[1]+4} fill="var(--text-muted)" fontSize="13">{compact.format(v)}</text></g>)}
     <polyline points={line(recent,0)} fill="none" stroke="var(--text-muted)" strokeWidth="3"/>
     {rows.length>0&&<polyline points={line([recent.at(-1),...rows],recent.length-1)} fill="none" stroke="var(--pres-chart)" strokeWidth="3" strokeDasharray="7 5"/>}
-    {capacity !== null && rows.length > 0 && <line x1={coord(recent.at(-1),recent.length-1)[0]} x2={coord(rows.at(-1),values.length-1)[0]} y1={coord({units:capacity},0)[1]} y2={coord({units:capacity},0)[1]} stroke="#249eb7" strokeWidth="2.5"/>}
-    {values.map((v,i)=><g key={v.period}><title>{labelMonth(v.period,true)}: {integer.format(v.units)} units</title><circle cx={coord(v,i)[0]} cy={coord(v,i)[1]} r="4" fill={i<recent.length?"var(--text-muted)":"var(--pres-chart)"}/><text x={coord(v,i)[0]} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="13">{labelMonth(v.period)}</text></g>)}
+    {rows.length>0&&plans.map((plan,index)=>{
+      const y=coord({units:plan.capacity},0)[1], start=coord(recent.at(-1),recent.length-1)[0], end=coord(rows.at(-1),values.length-1)[0];
+      const color="var(--capacity-"+plan.id+")";
+      const nearby=plans.some(other=>other.id!==plan.id&&Math.abs(coord({units:other.capacity},0)[1]-y)<20);
+      const labelY=nearby?(index===0?Math.max(16,y-8):Math.min(234,y+15)):Math.max(16,y-7);
+      return <g key={plan.id}><title>{plan.name}: {integer.format(plan.capacity)} units monthly capacity</title>
+        <line x1={start} x2={end} y1={y} y2={y} stroke={color} strokeWidth="2.6" strokeDasharray={plan.id==="buffer"?"3 4":undefined}/>
+        <text x={end-4} y={labelY} textAnchor="end" fill={color} stroke="var(--surface)" strokeWidth="3" paintOrder="stroke" fontSize="12" fontWeight="700">{plan.name} {integer.format(plan.capacity)}</text>
+      </g>;
+    })}
+    {values.map((v,i)=><g key={v.period}><title>{labelMonth(v.period,true)}: {integer.format(v.units)} {i<recent.length?(isUploaded?"uploaded":"illustrative"):"projected"} units</title><circle cx={coord(v,i)[0]} cy={coord(v,i)[1]} r="4" fill={i<recent.length?"var(--text-muted)":"var(--pres-chart)"}/><text x={coord(v,i)[0]} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="13">{labelMonth(v.period)}</text></g>)}
   </svg></div>;
 }
 
@@ -222,50 +230,58 @@ function scenarioFromUrl() {
   return Number.isSafeInteger(value) ? value : null;
 }
 
-function Prediction({dataset,onDataset}) {
-  const [horizon,setHorizon] = useState(horizonFromUrl);
-  const [scenario,setScenario] = useState(scenarioFromUrl);
-  const capacity = scenario ?? (dataset ? dataset.history.at(-1).units : 115);
+function Prediction({dataset,onDataset,plans,setPlans,horizon,setHorizon}) {
+  const pinned=plans.find(p=>p.pinned);
+  const capacity=Math.max(0,...plans.map(p=>p.capacity));
+  const location=new URLSearchParams(window.location.search);
+  useEffect(()=>{if(location.has("horizon"))setHorizon(horizonFromUrl());},[]);
   const history = dataset?.history ?? sampleHistory;
   const latest = history.at(-1);
   const rows = forecast(history,horizon);
   const total = rows.reduce((sum,r)=>sum+r.units,0);
   return <>
-    <CsvForecastInput dataset={dataset} onDataset={onDataset}/>
     <PipelineForecast/>
-    <div className="pres-tools"><label>Forecast horizon <select value={horizon} onChange={e=>setHorizon(Number(e.target.value))}>{[1,3,6].map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><span className="count-label">{dataset?"Uploaded data":"Sample data"} · simple trend baseline</span></div>
-    <div className="pres-grid" aria-live="polite"><Metric label="Projected units" value={integer.format(total)} note={"Total over the next "+horizon+" months"}/><Metric label="Last actual month" value={integer.format(latest.units)} note={labelMonth(latest.period,true)+" units"}/><Metric label="Final projected month" value={integer.format(rows.at(-1).units)} note={labelMonth(rows.at(-1).period,true)+" projected units"}/></div>
-    <ScenarioLab rows={rows} onCapacity={setScenario} maxCapacity={Math.max(200,capacity,Math.ceil(Math.max(latest.units,...rows.map(row=>row.units))*1.5))} chart={<ForecastChart history={history} rows={rows} isUploaded={Boolean(dataset)} capacity={capacity}/>}/>
-    <section className="surface pres-card"><h2>Historical units and forecast</h2><p>Solid: last six months of {dataset?"uploaded":"sample"} data · Dashed: trend extrapolation</p><details><summary>View forecast values</summary><ul>{rows.map(r=><li key={r.period}>{labelMonth(r.period,true)}: {integer.format(r.units)} units</li>)}</ul></details></section>
-    <div className="pres-tools"><Link className="button-primary" to={"/strategic-info?horizon="+horizon+"&capacity="+capacity}>Open Strategic Info →</Link></div>
+    <section className="surface pres-card"><h2>Unit sales trend</h2><p>Monthly unit sales and trend extrapolation, independent of dollar-valued deals. This section uses its own CSV, not the data switch. Without an upload it uses illustrative figures, including December 2026.</p></section>
+    <CsvForecastInput dataset={dataset} onDataset={onDataset}/>
+    <div className="pres-tools"><label>Forecast horizon <select value={horizon} onChange={e=>setHorizon(Number(e.target.value))}>{[1,3,6].map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><span className="count-label">{dataset?"Uploaded data":"Illustrative data"} · simple trend baseline</span></div>
+    <div className="pres-grid" aria-live="polite"><Metric label="Projected units" value={integer.format(total)} note={"Total over the next "+horizon+" months"}/><Metric label={dataset?"Last uploaded month":"Last illustrative month"} value={integer.format(latest.units)} note={labelMonth(latest.period,true)+" units"}/><Metric label="Final projected month" value={integer.format(rows.at(-1).units)} note={labelMonth(rows.at(-1).period,true)+" projected units"}/></div>
+    <ScenarioLab rows={rows} plans={plans} setPlans={setPlans} historyLabel={dataset?"Uploaded monthly units":"Illustrative sales history"} maxCapacity={Math.max(200,capacity,Math.ceil(Math.max(latest.units,...rows.map(row=>row.units))*1.5))} chart={plans=><ForecastChart history={history} rows={rows} isUploaded={Boolean(dataset)} plans={plans}/>}/>
+    <section className="surface pres-card"><h2>Historical units and unit sales trend</h2><p>Solid: last six months of {dataset?"uploaded":"illustrative"} data · Dashed: trend extrapolation</p><details><summary>View forecast values</summary><ul>{rows.map(r=><li key={r.period}>{labelMonth(r.period,true)}: {integer.format(r.units)} units</li>)}</ul></details></section>
+    <div className="pres-tools"><Link className="button-primary" to="/strategic-info">Open Insights →</Link></div>
   </>;
 }
 
-function Strategy({dataset}) {
-  const horizon = horizonFromUrl();
-  const capacity = scenarioFromUrl();
+function Strategy({dataset,plans,horizon}) {
+  const query=new URLSearchParams(window.location.search);
+  const activeHorizon=query.has("horizon")?horizonFromUrl():horizon;
+  const explicitCapacity=scenarioFromUrl();
+  const plan=explicitCapacity===null?plans.find(p=>p.pinned):{name:"Selected plan",capacity:explicitCapacity};
+  const capacity=plan?.capacity??null;
   const history = dataset?.history ?? sampleHistory;
   const latest = history.at(-1);
-  const rows = forecast(history,horizon);
+  const rows = forecast(history,activeHorizon);
   const last = rows.at(-1);
   const change = last.units - latest.units;
   const total = rows.reduce((sum,r)=>sum+r.units,0);
   const comparison = change===0?"the same as":integer.format(Math.abs(change))+" "+(change>0?"above":"below");
+  const over=capacity===null?[]:rows.filter(row=>capacityGap(row,capacity)>0);
+  const peakOver=over.length?[...over].sort((a,b)=>capacityGap(b,capacity)-capacityGap(a,capacity))[0]:null;
   return <>
-    <div className="pres-tools"><span className="count-label">{dataset?"Uploaded data":"Sample data"} · {horizon}-month outlook</span></div>
+    <div className="pres-tools"><span className="count-label">{dataset?"Uploaded data":"Illustrative data"} · {activeHorizon}-month outlook</span></div>
     <div className="pres-grid">
-      <article className="surface pres-card"><h2>Review capacity</h2><p>The baseline projects <strong>{integer.format(total)} units</strong> across the selected horizon. Compare that with available capacity before allocating inventory.</p></article>
-      <article className="surface pres-card"><h2>Check whether the trend holds</h2><p>{labelMonth(last.period,true)} projects <strong>{integer.format(last.units)} units</strong>, {comparison} the last actual month. Compare the next actual month with the forecast before acting on the trend.</p></article>
+      <article className="surface pres-card"><h2>Review capacity</h2><p>The baseline projects <strong>{integer.format(total)} units</strong> across the {activeHorizon}-month horizon. Compare each month with the monthly capacity plan below, not the whole horizon total.</p></article>
+      <article className="surface pres-card"><h2>Check whether the trend holds</h2><p>{labelMonth(last.period,true)} projects <strong>{integer.format(last.units)} units</strong>, {comparison} the last {dataset?"uploaded":"illustrative"} month. Compare the next completed actual month with the forecast before acting on the trend.</p></article>
     </div>
-    {capacity !== null && <section className="surface pres-card"><h2>Capacity scenario</h2><p>Assumed monthly capacity: <strong>{integer.format(capacity)} units</strong>. {rows.some(row=>capacityGap(row,capacity)>0) ? "Plan for these projected monthly shortfalls before allocating inventory:" : "All projected months fit the assumed capacity."}</p>{rows.some(row=>capacityGap(row,capacity)>0) && <ul>{rows.filter(row=>capacityGap(row,capacity)>0).map(row=><li key={row.period}>{labelMonth(row.period,true)}: {integer.format(capacityGap(row,capacity))} units over capacity</li>)}</ul>}</section>}
+    {plan ? <section className="surface pres-card"><h2>Monthly capacity comparison</h2><p><strong>{plan.name} ({integer.format(capacity)} units)</strong>{peakOver?" is exceeded from "+labelMonth(over[0].period,true)+", by up to "+integer.format(capacityGap(peakOver,capacity))+" units in "+labelMonth(peakOver.period,true)+".":" covers all projected months."}</p>
+      <div className="table-scroll"><table className="insights-capacity-table"><thead><tr><th scope="col">Month</th><th scope="col">Projected units</th><th scope="col">Monthly capacity</th><th scope="col">Capacity gap</th></tr></thead><tbody>{rows.map(row=>{const gap=capacityGap(row,capacity);return <tr key={row.period}><th scope="row">{labelMonth(row.period,true)}</th><td>{integer.format(row.units)}</td><td>{integer.format(capacity)}</td><td className={gap>0?"capacity-risk":""}>{gap>0?integer.format(gap)+" units over":gap<0?integer.format(-gap)+" units spare":"At capacity"}</td></tr>;})}</tbody></table></div></section>:<section className="surface pres-card"><h2>No capacity plan pinned</h2><p>Pin a plan in Forecast to compare monthly capacity.</p></section>}
     <section className="surface pres-card"><h2>What this does not show</h2><p>This is a trend baseline, not a trained model. It does not account for seasonality, promotions, or uncertainty.</p></section>
-    <div className="pres-tools"><Link className="button-secondary" to={"/sales-prediction?horizon="+horizon+(capacity===null?"":"&capacity="+capacity)}>Back to Sales Prediction</Link></div>
+    <div className="pres-tools"><Link className="button-secondary" to="/sales-prediction">Back to Forecast</Link></div>
   </>;
 }
 
 
 
-export default function PresentationWorkspace({view,dataset,onDataset}) {
+export default function PresentationWorkspace({view,dataset,onDataset,plans,setPlans,horizon,setHorizon}) {
   const intro = {dashboard:"See where your leads stand and move into the forecast.",prediction:"Explore how the projection changes with sales history and forecast horizon.",strategy:"Turn the forecast outlook into two concrete checks."};
-  return <main className="workspace-page pres-workspace"><header className="page-heading pres-heading"><span>SALES WORKSPACE</span><h1>{headline[view]}</h1><p>{intro[view]}</p></header>{view==="dashboard"?<Dashboard dataset={dataset}/>:view==="prediction"?<Prediction dataset={dataset} onDataset={onDataset}/>:<Strategy dataset={dataset}/>}</main>;
+  return <main className="workspace-page pres-workspace"><header className={view==="strategy"?"page-heading":"page-heading pres-heading"}>{view!=="strategy"&&<span>SALES WORKSPACE</span>}<h1>{headline[view]}</h1><p>{intro[view]}</p></header>{view==="dashboard"?<Dashboard dataset={dataset}/>:view==="prediction"?<Prediction dataset={dataset} onDataset={onDataset} plans={plans} setPlans={setPlans} horizon={horizon} setHorizon={setHorizon}/>:<Strategy dataset={dataset} plans={plans} horizon={horizon}/>}</main>;
 }

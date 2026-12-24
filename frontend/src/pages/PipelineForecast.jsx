@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { parsePipelineCsv } from "./salesCsv";
+import api from "../api/client";
+import {currencies} from "./dealMetrics";
 import {
   DEFAULT_STAGE_PROBABILITIES,
   isOpenDeal,
@@ -49,6 +51,19 @@ export default function PipelineForecast() {
   const [shiftInput, setShiftInput] = useState("30");
   const [scenarioDates, setScenarioDates] = useState({});
   const [scenarioError, setScenarioError] = useState("");
+  const [boardCurrency,setBoardCurrency] = useState("USD");
+
+  async function loadBoard() {
+    try {
+      const {data:board}=await api.get("/pipeline/");
+      const deals=board.deals.filter(d=>d.currency===boardCurrency).map(d=>({...d, amount:Number(d.amount)}));
+      if (!deals.length) {setError("No saved deals in "+boardCurrency+".");return;}
+      setData({deals, currency:boardCurrency, name:"Workspace deals"});
+      setAssumptions(DEFAULT_STAGE_PROBABILITIES);
+      setRangeChoice("all"); setRange({start:"",end:""}); setTargetInput("");
+      resetScenario(); setError("");
+    } catch {setError("Could not load workspace deals.");}
+  }
 
   async function choose(event) {
     const file = event.target.files?.[0];
@@ -158,7 +173,7 @@ export default function PipelineForecast() {
       <div className="pres-snapshot-head">
         <div>
           <span className="scenario-kicker">PIPELINE SIMULATOR / BROWSER ONLY</span>
-          <h2 id="pipeline-title">What-if pipeline forecast</h2>
+          <h2 id="pipeline-title">Pipeline forecast (what-if)</h2>
           <p>Upload deals locally, set a window, and test a close-date slip against the unchanged baseline. This is an assumption-based planning aid, not a guarantee or probability distribution.</p>
         </div>
         {data && <button className="button-secondary" type="button" onClick={() => { setData(null); resetScenario(); }}>Clear deal data</button>}
@@ -166,6 +181,8 @@ export default function PipelineForecast() {
 
       <div className="pres-tools">
         <label>Deal CSV <input type="file" accept=".csv,text/csv" onChange={choose} /></label>
+        <label>Board currency<select value={boardCurrency} onChange={e=>setBoardCurrency(e.target.value)}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
+        <button className="button-secondary" onClick={loadBoard}>Load workspace deals</button>
         <a className="button-secondary" href={templateHref} download="pipeline-deal-template.csv">Download schema template</a>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

@@ -32,7 +32,7 @@ export default function CsvForecastInput({dataset, onDataset}) {
   function sample() { ++request.current; setBusy(false); setPreview(null);setError("");onDataset(null); }
   return <section className="surface pres-card pres-csv" aria-labelledby="sales-csv-title">
     <h2 id="sales-csv-title">Use your sales history</h2>
-    <p>Upload a CSV with <code>sale_date</code> and <code>units_sold</code> across at least three consecutive months. Files stay in this browser tab and reset on refresh.</p>
+    <p>Upload a CSV with <code>sale_date</code> and <code>units_sold</code> across at least three consecutive months. Files stay in this browser tab and reset on refresh. The built-in example CSV is illustrative, not observed sales.</p>
     <div className="pres-tools">
       <label>Choose CSV <input type="file" accept=".csv,text/csv" onChange={choose}/></label>
       <a className="button-secondary" href={sampleLink} download="sample-sales-history.csv">Download example CSV</a>

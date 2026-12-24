@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../api/client";
 import { fetchHubSpotImportRuns } from "../api/crmActivityApi";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -25,14 +25,62 @@ function Icon({name}) {
   return <svg className="ws-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]}/></svg>;
 }
 const groups=[
-  {name:"Overview", links:[["/Dashboard/","Dashboard","dashboard"],["/sales-prediction","Sales Prediction","forecast"],["/strategic-info","Strategic Info","strategy"]]},
-  {name:"Sales tools",links:[["/Leads/","Leads","leads"],["/outreach/","Outreach","outreach"],["/conversations","Conversations","conversations"]]},
-  {name:"Integrations",links:[["/crm","HubSpot","hubspot"],["/crm-activity","CRM Activity","activity"]]},
+  {name:"Overview", links:[["/Dashboard/","Dashboard","dashboard"],["/sales-prediction","Forecast","forecast"],["/strategic-info","Insights","strategy"]]},
+  {name:"Sales tools",links:[["/deals","Deals","forecast"],["/Leads/","Leads","leads"],["/outreach/","Outreach","outreach"],["/conversations","Conversations","conversations"]]},
+  {name:"Integrations",links:[["/settings","Settings","hubspot"],["/crm-activity","CRM Activity","activity"]]},
 ];
-export default function Navbar({collapsed,onToggleCollapsed}) {
-  return <aside className="navbar ws-sidebar"><div className="navbar-inner">
-    <div className="ws-brand-row"><Link className="brand ws-brand" to="/"><span className="ws-brand-mark" aria-hidden="true"><Icon name="forecast"/></span><span>Sales Forecasting<small>WORKSPACE</small></span></Link><button className="ws-sidebar-toggle" type="button" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"} aria-pressed={collapsed} onClick={onToggleCollapsed}><Icon name="collapse"/></button></div>
-    <nav className="nav-links" aria-label="Main navigation">{groups.map(group=><div className="ws-nav-group" key={group.name}><span className="ws-nav-label">{group.name}</span>{group.links.map(([to,label,icon])=><NavLink key={to} end={to==="/crm"} to={to}><Icon name={icon}/><span>{label}</span></NavLink>)}</div>)}</nav>
+// Remember the selected pipeline source when visiting other workspace pages.
+function routePipelineSource(path) {
+  const route=path.toLowerCase().replace(/\/$/,"");
+  if (route==="/dashboard/demo"||route==="/deals/demo") return "demo";
+  if (route==="/dashboard"||route==="/deals") return "workspace";
+  return null;
+}
+export function usePipelineSource(email) {
+  const location=useLocation(), navigate=useNavigate();
+  const modeKey="sales-pipeline-source:"+email;
+  const routeSource=routePipelineSource(location.pathname);
+  const [savedSource,setSavedSource]=useState("workspace");
+  useEffect(()=>{
+    if(!email)return;
+    if(routeSource) {
+      setSavedSource(routeSource);
+      try {sessionStorage.setItem(modeKey,routeSource);}catch{}
+    } else {
+      try {setSavedSource(sessionStorage.getItem(modeKey)==="demo"?"demo":"workspace");}catch{}
+    }
+  },[routeSource,modeKey,email]);
+  const source=routeSource||savedSource;
+  function selectSource(next) {
+    if(next===source)return;
+    setSavedSource(next);
+    try {sessionStorage.setItem(modeKey,next);}catch{}
+    if(routeSource) {
+      const deals=location.pathname.toLowerCase().startsWith("/deals");
+      navigate(next==="demo"?(deals?"/deals/demo":"/dashboard/demo"):(deals?"/deals":"/Dashboard/"));
+    }
+  }
+  return {source,selectSource};
+}
+
+export default function Navbar({pipelineSource,collapsed,onToggleCollapsed}) {
+  const demo=pipelineSource==="demo";
+  const navigationGroups=groups.map(group=>({...group,links:group.links.map(([to,label,icon])=>{
+    if (!demo) return [to,label,icon];
+    if (to==="/Dashboard/") return ["/dashboard/demo","Dashboard",icon];
+    if (to==="/deals") return ["/deals/demo","Deals",icon];
+    return [to,label,icon];
+  })}));
+  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
+  const mobileMenuButton=useRef(null);
+  function closeMobileMenu() {
+    if (!mobileMenuOpen) return;
+    setMobileMenuOpen(false);
+    mobileMenuButton.current?.focus();
+  }
+  return <aside className="navbar ws-sidebar" data-mobile-menu-open={mobileMenuOpen}><div className="navbar-inner">
+    <div className="ws-brand-row"><Link className="brand ws-brand" to="/"><span className="ws-brand-mark" aria-hidden="true"><Icon name="forecast"/></span><span>Sales Forecasting<small>WORKSPACE</small></span></Link><button className="ws-sidebar-toggle" type="button" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"} aria-pressed={collapsed} onClick={onToggleCollapsed}><Icon name="collapse"/></button><button ref={mobileMenuButton} className="ws-mobile-menu" type="button" aria-controls="workspace-navigation" aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?"Close menu":"Menu"}</button></div>
+    <nav id="workspace-navigation" className="nav-links" aria-label="Main navigation" onKeyDown={e=>{if(e.key==="Escape")closeMobileMenu();}}>{navigationGroups.map(group=><div className="ws-nav-group" key={group.name}><span className="ws-nav-label">{group.name}</span>{group.links.map(([to,label,icon])=><NavLink key={to} end={to==="/crm"} to={to} onClick={closeMobileMenu}><Icon name={icon}/><span>{label}</span></NavLink>)}</div>)}</nav>
   </div></aside>;
 }
 function SearchBox({query,target}) {
@@ -74,9 +122,9 @@ function ReportAction() {
       setStatus("Report downloaded.");
     } catch {setStatus("Could not load the connected CRM report.");}
   }
-  return <Panel icon="report" label="Reports"><p>Download a count by status from Connected CRM. No contact details are included.</p>
+  return <Panel icon="report" label="Reports"><p>Download a count by stage from Connected CRM. No contact details are included.</p>
     <button className="button-primary" type="button" disabled={status==="Preparing report…"} onClick={download}>Download lead summary CSV</button>
-    <Link to="/strategic-info">Open Strategic Info</Link>{status&&<p role="status">{status}</p>}
+    <Link to="/strategic-info">Open Insights</Link>{status&&<p role="status">{status}</p>}
   </Panel>;
 }
 function NotificationAction() {
@@ -104,22 +152,24 @@ function NotificationAction() {
 }
 
 
-export function WorkspaceTopbar({email,darkMode,onToggleTheme,mobileView,onToggleMobileView,onSignOut,signingOut}) {
+export function WorkspaceTopbar({email,darkMode,onToggleTheme,onSignOut,signingOut,pipelineSource,onPipelineSource}) {
   const location=useLocation();
   const current=location.pathname.toLowerCase().replace(/\/$/,"");
-  const target=current==="/dashboard"?"/Dashboard/":"/Leads/";
+  const target="/Leads/";
   const query=(current==="/dashboard"||current==="/leads") ? new URLSearchParams(location.search).get("q")??"" : "";
   const label=email.split("@")[0].replace(/[._-]+/g," ").trim() || "Signed in";
   const initials=label.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
   return <header className="ws-topbar">
     <SearchBox key={location.pathname+location.search} query={query} target={target}/>
+    {routePipelineSource(location.pathname)&&<div className="ws-source-switch" role="group" aria-label="Dashboard and Deals data source"><span className="ws-source-label">Pipeline data</span>
+      <button type="button" aria-pressed={pipelineSource==="demo"} onClick={()=>onPipelineSource("demo")}>Demo data</button>
+      <button type="button" aria-pressed={pipelineSource==="workspace"} onClick={()=>onPipelineSource("workspace")}>My data</button>
+    </div>}
     <div className="ws-account-tools">
-      <button className="ws-mobile-toggle" type="button" aria-pressed={mobileView} onClick={onToggleMobileView}><Icon name="mobile"/><span>{mobileView?"Desktop view":"Mobile view"}</span></button>
       <button className="ws-icon-button" type="button" aria-pressed={darkMode} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} title={darkMode?"Switch to light mode":"Switch to dark mode"} onClick={onToggleTheme}><Icon name={darkMode?"sun":"moon"}/></button>
       <ReportAction/>
       <NotificationAction/>
-      <div className="ws-account" title={email}><span className="ws-avatar" aria-hidden="true">{initials}</span><span className="ws-account-text"><strong>{label}</strong><small>{email}</small></span></div>
-      <button className="button-secondary" type="button" disabled={signingOut} onClick={onSignOut}>{signingOut?"Signing out…":"Sign out"}</button>
+      <details className="ws-action" name="workspace-actions"><summary className="ws-avatar" aria-label={"Account menu for "+email}>{initials}</summary><div className="ws-action-panel"><strong>{email}</strong><button className="button-secondary" type="button" disabled={signingOut} onClick={onSignOut}>{signingOut?"Signing out…":"Sign out"}</button></div></details>
     </div>
   </header>;
 }

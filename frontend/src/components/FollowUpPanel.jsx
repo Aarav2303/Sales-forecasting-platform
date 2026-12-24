@@ -18,7 +18,7 @@ export default function FollowUpPanel() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API_BASE}/followups/recommendations`);
+      const res = await fetch(`${API_BASE}/followups/recommendations`, { credentials: "include" });
       if (!res.ok) {
         throw new Error(`Server responded with ${res.status}`);
       }

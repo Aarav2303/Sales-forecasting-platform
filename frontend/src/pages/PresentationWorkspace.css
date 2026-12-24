@@ -78,3 +78,8 @@
  .pipeline-deal{grid-template-columns:auto minmax(0,1fr);}
  .pipeline-deal time{grid-column:2;text-align:left;}
 }
+
+.insights-capacity-table { width:100%; border-collapse:collapse; margin-top:.85rem; text-align:left; font-variant-numeric:tabular-nums; font-size:.85rem; }
+.insights-capacity-table :is(th,td) { padding:.6rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+.insights-capacity-table .capacity-risk { color:#915500; font-weight:700; }
+.app-container[data-theme="dark"] .insights-capacity-table .capacity-risk { color:#f5c573; }

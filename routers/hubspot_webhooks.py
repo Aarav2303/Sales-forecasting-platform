@@ -17,12 +17,11 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import CRMWebhookEvent, CRMWebhookReceipt
-from routers.auth import current_account
+from routers.auth import WorkspacePrincipal, current_workspace
 from schema import CRMWebhookEventResponse
 
 receiver = APIRouter(prefix="/crm", tags=["HubSpot webhooks"])
-feed = APIRouter(prefix="/auth/crm", tags=["HubSpot webhooks"],
-                 dependencies=[Depends(current_account)])
+feed = APIRouter(prefix="/auth/crm", tags=["HubSpot webhooks"])
 
 MAX_BODY = 2 * 1024 * 1024
 MAX_SKEW_MS = 300_000
@@ -133,7 +132,12 @@ def receive(events: Annotated[list[ContactEvent], Depends(verified_batch)],
 
 
 @feed.get("/webhook/events", response_model=list[CRMWebhookEventResponse])
-def list_events(limit: Annotated[int, Query(ge=1, le=100)] = 20, db: Session = Depends(get_db)):
+def list_events(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    db: Session = Depends(get_db),
+    principal: WorkspacePrincipal = Depends(current_workspace),
+):
     return (db.query(CRMWebhookEvent)
+            .filter(CRMWebhookEvent.workspace_id == principal.workspace_id)
             .order_by(CRMWebhookEvent.received_at.desc(), CRMWebhookEvent.id.desc())
             .limit(limit).all())

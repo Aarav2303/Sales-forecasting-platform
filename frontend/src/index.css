@@ -308,3 +308,15 @@
   .conversation-cards .crm-sync-status li button { margin-left: auto; }
   .conversation-cards .meeting-summary .button-primary { width: 100%; white-space: normal; }
 }
+
+.conversation-page { min-height:calc(100dvh - 5rem); display:grid; align-content:start; gap:1.15rem; }
+.conversation-heading,.lead-title-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }
+.conversation-heading label { display:grid; gap:.25rem; min-width:min(100%,17rem); font-size:.82rem; font-weight:650; }
+.conversation-heading select { width:100%; max-width:28rem; padding:.6rem .75rem; border:1px solid var(--input-line); border-radius:.5rem; background:var(--surface); color:var(--ink); }
+.conversation-empty { padding:1.25rem; } .conversation-empty p { margin-block:.5rem 1rem; }
+.app-container .app-workspace { min-height:100dvh; }
+
+.lead-priority-note { display:block; white-space:normal; font-weight:400; font-size:.68rem; max-width:12rem; line-height:1.25; margin-top:.12rem; }
+.lead-email span { display:block; max-width:13rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lead-row-actions { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; }
+.lead-row-actions .button-secondary { margin:0; min-height:2.2rem; padding:.35rem .5rem; font-size:.75rem; white-space:nowrap; }

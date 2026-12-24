@@ -255,3 +255,10 @@
     flex-direction: column;
   }
 }
+
+.outreach-page { display:grid; gap:1.25rem; min-height:calc(100dvh - 5rem); align-content:start; }
+.outreach-page .email-generator { margin:0; width:100%; max-width:62rem; }
+
+.outreach-link-form { display:flex; flex-wrap:wrap; align-items:end; gap:.45rem; padding:.65rem; background:var(--canvas); border-bottom:1px solid var(--line); }
+.outreach-link-form label { flex:1 1 13rem; min-width:0; }
+.outreach-link-form input { display:block; margin-top:.2rem; }
