@@ -178,6 +178,6 @@ Review the documented manual demo and security checks as well; passing these com
 
 ## Contributors & license
 
-Developed by the Team C contributors during the Infosys Springboard Virtual Internship. See the repository's [contributor history](https://github.com/Aarav2303/Sales-forecasting-platform/graphs/contributors).
+Developed by the Team A contributors during the Infosys Springboard Virtual Internship. See the repository's [contributor history](https://github.com/Aarav2303/Sales-forecasting-platform/graphs/contributors).
 
 The source code is distributed under the [MIT License](LICENSE). Third-party datasets and APIs are governed by their respective providers' terms.
