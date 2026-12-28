@@ -1,0 +1,78 @@
+.sg {
+  --mint:#70f2b8;
+  --edge:1px solid #c3ffea24;
+  background:radial-gradient(ellipse at 77% 24%,#123e34,transparent 40%),#061310;
+  color:#f4fff9;
+  min-height:100vh;
+  font: 1rem/1.55 system-ui,sans-serif;
+  padding:0 5%;
+}
+.sg header,.sg main {max-width:76rem;margin:auto}
+.sg-row,.sg nav,.sg a,.sg button,.sg label {display:flex;align-items:center;gap:.6rem}
+.sg-row {justify-content:space-between}
+.sg header {padding:1.4rem 0;border-bottom:var(--edge);font-size:.92rem}
+.sg nav {gap:2rem;color:#bdd4cd}
+.sg a {text-decoration:none;color:inherit}
+.sg a:hover,.sg article button,.sg article svg,.sg #connections svg {color:var(--mint)}
+.sg .sg-brand {font-size:1.28rem;font-weight:750;letter-spacing:-.04em}
+.sg-brand svg {background:var(--mint);color:#081a13;padding:4px;width:32px;height:32px;border-radius:10px}
+.sg button,.sg label,.sg input {cursor:pointer}
+.sg :focus-visible {outline:3px solid #ffdf93;outline-offset:4px}
+.sg-hero,.sg-grid {display:grid;gap:2rem;align-items:center}
+.sg-hero {grid-template-columns:1.1fr 1fr;padding:clamp(4rem,8vw,8rem) 0}
+.sg-caption {text-transform:uppercase;letter-spacing:.18em;font:600 .78rem monospace;color:var(--mint)}
+.sg h1,.sg h2,.sg h3 {font-weight:600;line-height:1.08;letter-spacing:-.055em;margin:1.2rem 0}
+.sg h1 {font-size:clamp(2.7rem,5.45vw,4.65rem)}
+.sg em {color:var(--mint);font-style:normal}
+.sg h2 {font-size:clamp(2rem,4vw,3.4rem);margin-bottom:2.5rem}
+.sg h3 {font-size:1.45rem;letter-spacing:-.03em}
+.sg p {color:#b4cac2;max-width:44ch}
+.sg-hero>div p {font-size:1.12rem}
+.sg .sg-cta {display:inline-flex;background:var(--mint);color:#07261c;font-weight:700;padding:.9rem 1.25rem;border-radius:2rem;margin:2rem 1rem .5rem 0}
+.sg small {color:#bad3ca;white-space:nowrap;display:inline-block}
+#sg-tour {
+  background:linear-gradient(145deg,#18332e,#091916 80%);
+  border:1px solid #afffde40;border-radius:1.5rem;
+  box-shadow:0 2rem 5rem #0006,inset 0 1px #ffffff20;
+  padding:clamp(1rem,2.4vw,2rem);min-width:0;
+}
+#sg-tour .sg-row {color:#b1c9c2;font-size:.85rem}
+#sg-tour strong {color:white;font-size:1.1rem}
+.sg-options {display:grid;grid-template-columns:repeat(3,1fr);background:#03100e99;border-radius:.85rem;padding:.3rem;margin:1.4rem 0}
+.sg-options button {justify-content:center;padding:.65rem 0;font-size:.9rem;border-radius:.6rem;color:#ceded9}
+.sg-options button:is([aria-pressed=true],:hover) {background:#245545;color:var(--mint)}
+#sg-tour [aria-live] {min-height:21rem}
+#sg-tour .sg-total {font-size:2.6rem;letter-spacing:-.05em}
+#sg-tour svg[role] {width:100%;margin-top:.6rem}
+#sg-tour label,#sg-tour dl {margin:1rem 0 .6rem;border-top:var(--edge);padding-top:1rem;font-size:.93rem}
+#sg-tour input {accent-color:var(--mint);width:1.1rem;height:1.1rem}
+#sg-tour dl div {padding:.45rem 0;flex-wrap:wrap}
+#sg-tour textarea {display:block;width:100%;padding:.8rem;background:#071913;color:white;border:var(--edge);border-radius:.75rem}
+#workflow,#connections {padding:4rem 0;border-top:var(--edge)}
+.sg-grid {grid-template-columns:repeat(3,1fr);align-items:stretch}
+.sg article {display:flex;flex-direction:column;padding:1.6rem;border-radius:1.1rem;border:var(--edge);background:#ffffff04}
+.sg article p {flex:1;margin-bottom:2rem}
+#connections a {justify-self:center}
+@media(max-width:920px) {
+  .sg-hero,.sg-grid {grid-template-columns:1fr}
+  .sg main {max-width:38rem}
+  .sg h1 {font-size:clamp(2rem,10vw,4rem)}
+  .sg nav {display:none}
+  .sg-hero {padding:3rem 0}
+}
+@media(max-width:520px) {
+  .sg-options button {font-size:.82rem;flex-direction:column;gap:.25rem}
+  #sg-tour [aria-live] {min-height:0}
+  #sg-tour textarea {min-height:12rem}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .sg button,.sg article {transition:transform .2s,background-color .2s}
+  .sg article:hover,.sg .sg-cta:hover {transform:translateY(-4px)}
+  .sg-line {stroke-dasharray:1;animation:sg-trace 1.1s ease-out}
+  #sg-tour [aria-live]>div {animation:sg-enter .32s ease-out}
+  @supports (animation-timeline:view()) {
+    .sg article {animation:sg-enter linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
+  }
+}
+@keyframes sg-trace {from {stroke-dashoffset:1}}
+@keyframes sg-enter {from {opacity:.5;translate:0 12px}}
