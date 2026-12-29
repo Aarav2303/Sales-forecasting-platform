@@ -1,145 +1,205 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plug, ShieldCheck } from "lucide-react";
+import { ChartColumn, Contact, NotebookText, Mail, Search, ListChecks, UserCheck, RotateCcw } from "lucide-react";
 import "./Home.css";
 
-const steps = [
-  { name: "Forecast", title: "Check the quarter",
-    detail: "Model a delay without editing deals. Northstar’s $20,000 proposal at 60% puts $12,000 of weighted pipeline in play." },
-  { name: "Qualify", title: "Review the lead",
-    detail: "Rule-based scores explain lead priority. Northstar has a named contact and a proposal, but the approval date is still open." },
-  { name: "Draft", title: "Ask for a date",
-    detail: "Use a stage-aware draft to clarify timing with Mira. Review and edit the message before sending it yourself." },
-];
+const money = value => "$" + value.toLocaleString("en-US");
+const weighted = 20000 * 0.6;
+const initialDraft = "Hi Mira,\n\nThanks for reviewing the Northstar proposal. When will your finance team meet to discuss approval? I can share a breakdown of the rollout costs ahead of time.\n\nBest,\nSam";
 
-function Forecast({ delayed, onChange }) {
-  const line = delayed ? "L370 63 L440 55" : "L370 39 L440 15";
-  return <>
-    <p>Q2 weighted pipeline</p>
-    <strong role="status" className="sg-total">{delayed ? "$72,000" : "$84,000"}</strong>
-    <svg viewBox="0 0 460 150" role="img" aria-label="Cumulative weighted pipeline rises through April, May and June">
-      <defs>
-        <linearGradient id="sg-fill" x2="0" y2="1">
-          <stop stopColor="#48efac" stopOpacity=".4"/>
-          <stop offset="1" stopColor="#48efac" stopOpacity="0"/>
-        </linearGradient>
-      </defs>
-      <path stroke="#ffffff20" strokeDasharray="4 5" d="M10 15H450 M10 55H450 M10 95H450 M10 135H450"/>
-      <path fill="url(#sg-fill)" d={`M18 132 L85 115 L151 110 L222 78 L300 72 ${line} V140 H18Z`}/>
-      <path fill="none" stroke="#56ffc1" strokeWidth="3" pathLength="1"
-        d={`M18 132 L85 115 L151 110 L222 78 L300 72 ${line}`}/>
-      <circle cx="440" cy={delayed ? 55 : 15} r="6" fill="#62ffc1" stroke="#fff" strokeWidth="2"/>
-    </svg>
-    <div className="sg-row"><span>Apr</span><span>May</span><span>Jun</span></div>
-    <button className="sg-switch" role="switch" aria-checked={delayed} onClick={onChange}>
-      <span aria-hidden="true"/> Move Northstar to Q3
-    </button>
-    <p className="sg-impact">$20,000 × 60% = $12,000 in {delayed ? "Q3" : "Q2"}</p>
-  </>;
+// Animate only the visual number. Assistive technology gets the final value once.
+function CountUp({ value }) {
+  const [shown, setShown] = useState(value);
+  const current = useRef(value);
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame;
+    const start = performance.now();
+    const from = current.current;
+    function tick(now) {
+      const t = motion.matches ? 1 : Math.min(1, (now - start) / 700);
+      current.current = Math.round(value + (from - value) * (1 - t) ** 3);
+      setShown(current.current);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    }
+    if (from !== value) frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <strong className="sg-number" role="status">
+    <span aria-hidden="true">{money(shown)}</span><span className="sr-only">{money(value)}</span>
+  </strong>;
 }
 
-function Lead() {
-  return <>
-    <p>Lead qualification · Proposal</p>
-    <h3>Mira Shah</h3>
-    <p>Northstar Analytics</p>
-    <dl>
-      {[["Email", "mira@example.com"], ["Deal value", "$20,000"], ["Approval date", "Unknown"]].map(([key,value]) =>
-        <div key={key} className="sg-row"><dt>{key}</dt><dd>{value}</dd></div>)}
-    </dl>
-    <b>Next step · Confirm timing</b>
-  </>;
-}
-
-function Draft() {
-  return <>
-    <p>Follow-up draft · Unsent</p>
-    <h3>Northstar proposal</h3>
-    <p>To Mira Shah · mira@example.com</p>
-    <label htmlFor="sg-message">Edit this sample locally</label>
-    <textarea id="sg-message" rows={5} defaultValue={"Hi Mira,\n\nWhen do you expect to review the proposal? I’d be happy to walk through any questions before then."}/>
-  </>;
-}
-
-function TourTabs({ step, onSelect, controls }) {
-  function navigate(event) {
-    const next = {
-      ArrowRight: (step + 1) % steps.length,
-      ArrowLeft: (step + steps.length - 1) % steps.length,
-      Home: 0,
-      End: steps.length - 1,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    onSelect(next);
-    controls.current[next].focus();
-  }
-
-  return <div className="sg-options" role="tablist" aria-label="Tour view"
-    style={{ "--step": step }} onKeyDown={navigate}>
-    {steps.map(({ name }, i) =>
-      <button key={name} role="tab" id={`sg-tab-${i}`} aria-controls={`sg-panel-${i}`}
-        aria-selected={step === i} tabIndex={step === i ? 0 : -1}
-        ref={el => { controls.current[i] = el; }} onClick={() => onSelect(i)}>
-        {name}
-      </button>)}
+function Pipeline({ months, total, delayed, onDelay }) {
+  return <div className="sg-scene">
+    <div className="sg-board">
+      <div className="sg-between"><b>Pipeline forecast</b><small>Q2 · Fictional data</small></div>
+      <CountUp value={total}/>
+      <p>Weighted pipeline in USD</p>
+      <div className="sg-chart">
+        {months.map(([name, amount], index) =>
+          <div className="sg-month" key={name}>
+            <div className="sg-bar" style={{ height: amount / 400 + "%", animationDelay: index * 90 + "ms" }}>
+              <b>{money(amount)}</b>
+              {index === 2 && !delayed && <i style={{ height: weighted / amount * 100 + "%" }}/>}
+            </div>
+            <span>{name}</span>
+          </div>)}
+      </div>
+    </div>
+    <div className="sg-deal">
+      <div key={String(delayed)} className="sg-slip">
+        <div className="sg-between"><b>Northstar Analytics</b><Contact/></div>
+        <h3>{delayed ? "July" : "June"} close</h3>
+        <p>$20,000 proposal × 60% probability</p>
+        <strong>{money(weighted)} in {delayed ? "Q3" : "Q2"}</strong>
+        <p>{delayed ? "June loses $12,000. Confirm the revised date with Mira." : "Finance approval is pending. Try a one-month delay."}</p>
+      </div>
+      <button className="sg-switch" role="switch" aria-checked={delayed} onClick={() => onDelay(!delayed)}>
+        <span/>Move deal to July
+      </button>
+      <button className="sg-reset" disabled={!delayed} onClick={() => onDelay(false)}><RotateCcw size={16}/>Reset scenario</button>
+    </div>
   </div>;
 }
 
+function Relay({ delayed, total, openDraft }) {
+  const stages = [
+    [Contact, "Lead input", "Start with Mira’s proposal", "Mira Shah · Northstar Analytics", "The example record includes a $20,000 proposal and a contact for the rollout."],
+    [Search, "Context", "Read the meeting notes", "“Finance still needs to sign off.”", "The buyer mentioned a finance review. The notes don’t give a date."],
+    [ListChecks, "Qualify", "Find the missing detail", "Contact known · Approval date missing", "Prioritize a timing question before treating the close date as confirmed."],
+    [ChartColumn, "Forecast", "Model the timing risk", money(total) + " weighted in Q2", delayed ? "The July scenario excludes Northstar’s $12,000 contribution from Q2." : "June includes $12,000 from Northstar. A July close would shift it into Q3."],
+    [UserCheck, "Review", "Review the follow-up", "“When will your finance team meet?”", "Check the wording and edit the sample email below. Nothing is sent."],
+  ];
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const last = stages.length - 1;
+  const [Icon, label, title, evidence, detail] = stages[index];
+
+  useEffect(() => {
+    if (!playing || index >= last) return;
+    const timer = setTimeout(() => {
+      setIndex(index + 1);
+      if (index + 1 === last) setPlaying(false);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [playing, index, last]);
+
+  function select(i) {
+    setPlaying(false);
+    setIndex(i);
+  }
+
+  return <section id="relay" className="sg-wrap sg-section">
+    <div className="sg-between">
+      <div><h2>Agent relay</h2><p>Prototype simulation with fictional records. No agents run or update your CRM.</p></div>
+      <div className="sg-actions">
+        <button className="sg-primary" onClick={() => {
+          if (index === last) setIndex(0);
+          setPlaying(!playing);
+        }}>{playing ? "Pause" : index === last ? "Replay flow" : index ? "Resume flow" : "Play flow"}</button>
+        <button onClick={() => select(0)}>Reset</button>
+      </div>
+    </div>
+    <div className="sg-track" role="group" aria-label="Simulation steps">
+      {stages.map(([Symbol, name], i) =>
+        <button key={name} aria-pressed={index === i} onClick={() => select(i)}>
+          <Symbol/>{name}
+          {i < last && <span aria-hidden="true" className={playing && index === i ? "pulsing" : ""}/>}
+        </button>)}
+    </div>
+    <div className="sg-evidence" aria-live="polite">
+      <div><small>Step {index + 1} of {stages.length} · {label}</small><h3>{title}</h3><p>{detail}</p></div>
+      <blockquote key={index}><Icon/>{evidence}</blockquote>
+    </div>
+    {index === last && <button className="sg-link" onClick={openDraft}>Edit sample draft</button>}
+  </section>;
+}
+
+const features = [
+  [ChartColumn, "Forecast", "Compare the weighted value of each month and see where the proposal lands."],
+  [Contact, "Lead priority", "Inspect the recorded signals behind a follow-up decision."],
+  [Mail, "Draft", "Edit a stage-aware follow-up locally. Your changes last until you refresh."],
+  [NotebookText, "Meeting insights", "Compare the buyer’s words with a sample summary and action item."],
+];
+
+function Explorer({ active, setActive, months, total, delayed }) {
+  const [draft, setDraft] = useState(initialDraft);
+  const [notes, setNotes] = useState(false);
+  return <section className="sg-wrap sg-section" id="tour" tabIndex={-1}>
+    <h2>Tour the workspace</h2>
+    <p>Four views of the same fictional account. No sign-up required.</p>
+    <div className="sg-explorer">
+      <div role="group" aria-label="Choose a feature">
+        {features.map(([Icon, name], i) =>
+          <button key={name} aria-pressed={active === i} onClick={() => setActive(i)}><Icon/>{name}</button>)}
+      </div>
+      <div className="sg-sheet" key={active}>
+        <small>Northstar Analytics · {features[active][1]}</small>
+        <p role="status">{features[active][2]}</p>
+        {active === 0 && <>
+          <h3>Q2 · {money(total)}</h3>
+          {months.map(([name, value]) => <div className="sg-meter" key={name}>
+            {name}<span><i style={{ width: value / 400 + "%" }}/></span>{money(value)}
+          </div>)}
+          <p>Northstar contributes $12,000 in {delayed ? "July, outside Q2" : "June"}. <a href="#scenario">Change scenario</a></p>
+        </>}
+        {active === 1 && <>
+          <h3>Mira Shah</h3>
+          <dl>{[["Email", "mira@example.com"], ["Stage", "Proposal"], ["Approval date", "Missing"]].map(([field, value]) =>
+            <div key={field} className="sg-between"><dt>{field}</dt><dd>{value}</dd></div>)}</dl>
+          <button className="sg-link" onClick={() => setActive(2)}>Draft a timing question</button>
+        </>}
+        {active === 2 && <>
+          <label htmlFor="sg-email">To Mira Shah · Unsent</label>
+          <textarea id="sg-email" value={draft} onChange={event => setDraft(event.target.value)}/>
+          <button className="sg-link" onClick={() => setDraft(initialDraft)}>Restore sample</button>
+        </>}
+        {active === 3 && <>
+          <h3>Rollout review</h3>
+          {notes ? <blockquote>“We’re comfortable with the rollout plan. Finance still needs to sign off. I’ll check when they meet.”</blockquote>
+            : <><b>Decision pending</b><p>Mira supports the plan. Finance has yet to approve the cost.</p><b>Action for Sam</b><p>Ask Mira for the finance review date.</p></>}
+          <button className="sg-link" onClick={() => setNotes(!notes)}>{notes ? "Show summary" : "Read transcript"}</button>
+        </>}
+      </div>
+    </div>
+  </section>;
+}
+
 export default function Home() {
-  const [step, setStep] = useState(0);
   const [delayed, setDelayed] = useState(false);
-  const controls = useRef([]);
-  function explore(index) {
-    setStep(index);
-    controls.current[index].focus({ preventScroll: true });
-    document.getElementById("sg-tour").scrollIntoView({ block: "center" });
+  const [active, setActive] = useState(0);
+  const months = [["Apr", 24000], ["May", 28000], ["Jun", 20000 + (delayed ? 0 : weighted)]];
+  const total = months.reduce((sum, [, amount]) => sum + amount, 0);
+
+  function tour(index) {
+    setActive(index);
+    document.getElementById("tour").focus({ preventScroll: true });
+    document.getElementById("tour").scrollIntoView();
   }
 
   return <div className="sg">
-    <header className="sg-row">
+    <header className="sg-wrap sg-between">
       <Link className="sg-brand" to="/">SalesGenie</Link>
-      <nav aria-label="Homepage"><a href="#workflow">Workflow</a><a href="#connections">Integrations &amp; security</a></nav>
+      <nav><a href="#scenario">Forecast</a><a href="#relay">Agent relay</a><a href="#tour">Product tour</a></nav>
       <Link to="/login">Sign in</Link>
     </header>
     <main>
       <section className="sg-hero">
-        <div>
-          <h1>What if a deal<br/><em>slips a quarter?</em></h1>
-          <p>Move a proposal out of June, see how the forecast changes and draft a follow-up to confirm the buyer’s timeline.</p>
-          <button className="sg-cta" onClick={() => explore(0)}>Take the tour</button>
-          <small>No sign-up required</small>
+        <div className="sg-wrap">
+          <h1>See which deals <em>shape your quarter.</em></h1>
+          <p>Model a late close, check the buyer’s priorities and draft the follow-up that gets you a date.</p>
+          <div className="sg-actions"><button className="sg-primary" onClick={() => tour(0)}>Take the tour</button><a href="#relay">Explore the relay</a></div>
+          <div id="scenario"><Pipeline {...{ months, total, delayed }} onDelay={setDelayed}/></div>
         </div>
-        <section id="sg-tour" aria-label="Interactive product tour">
-          <div className="sg-row"><strong>Product tour</strong><span>Fictional data</span></div>
-          <TourTabs step={step} onSelect={setStep} controls={controls}/>
-          <div className="sg-panels">
-            {[
-              <Forecast key="forecast" delayed={delayed} onChange={() => setDelayed(value => !value)}/>,
-              <Lead key="lead"/>,
-              <Draft key="draft"/>,
-            ].map((panel, i) =>
-              <div key={panel.key} role="tabpanel" id={`sg-panel-${i}`} aria-labelledby={`sg-tab-${i}`}
-                tabIndex={step === i ? 0 : -1} aria-hidden={step !== i} inert={step !== i}>
-                {panel}
-              </div>)}
-          </div>
-        </section>
       </section>
-      <section id="workflow">
-        <h2>Inside the Northstar example</h2>
-        <ol>
-          {steps.map(({ title, detail, name }, i) => <li key={name}>
-            <h3>{title}</h3><p>{detail}</p>
-            <button onClick={() => explore(i)}>View {name.toLowerCase()}</button>
-          </li>)}
-        </ol>
-      </section>
-      <section id="connections" className="sg-grid">
-        <div><Plug/><h3>Integrations</h3><p>Preview and import HubSpot contacts. Gemini helps draft outreach and summarize meetings when configured.</p></div>
-        <div><ShieldCheck/><h3>Workspace security</h3><p>Sign-in uses cookie-based sessions. Workspace access checks and CSRF protection guard authenticated requests.</p></div>
-        <Link to="/Dashboard/">Open dashboard</Link>
-      </section>
+      <Relay delayed={delayed} total={total} openDraft={() => tour(2)}/>
+      <div className="sg-paper"><Explorer {...{ active, setActive, months, total, delayed }}/></div>
+      <footer className="sg-wrap">
+        <div><b>Integrations</b><p>Preview and import HubSpot contacts. When configured, Gemini assists with drafts and meeting summaries.</p></div>
+        <div><b>Workspace security</b><p>Cookie-based sessions, workspace access checks and CSRF protection guard authenticated requests.</p></div>
+        <Link className="sg-primary" to="/Dashboard/">Open dashboard</Link>
+      </footer>
     </main>
   </div>;
 }
