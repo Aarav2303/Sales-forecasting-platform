@@ -46,12 +46,15 @@ function Pipeline({ months, total, delayed, onDelay }) {
             <span>{name}</span>
           </div>)}
       </div>
+      <div className="sg-legend">
+        Northstar · {money(weighted)} weighted {delayed ? "in July (outside Q2)" : "in June"}
+      </div>
     </div>
     <div className="sg-deal">
       <div key={String(delayed)} className="sg-slip">
         <div className="sg-between"><b>Northstar Analytics</b><Contact/></div>
         <h3>{delayed ? "July" : "June"} close</h3>
-        <p>$20,000 proposal × 60% probability</p>
+        <p>$20,000 proposal × 60% assumed win chance (illustrative)</p>
         <strong>{money(weighted)} in {delayed ? "Q3" : "Q2"}</strong>
         <p>{delayed ? "June loses $12,000. Confirm the revised date with Mira." : "Finance approval is pending. Try a one-month delay."}</p>
       </div>
@@ -138,7 +141,7 @@ function Explorer({ active, setActive, months, total, delayed }) {
         <small>Northstar Analytics · {features[active][1]}</small>
         <p role="status">{features[active][2]}</p>
         {active === 0 && <>
-          <h3>Q2 · {money(total)}</h3>
+          <h3 className="sg-total">Q2 · {money(total)}</h3>
           {months.map(([name, value]) => <div className="sg-meter" key={name}>
             {name}<span><i style={{ width: value / 400 + "%" }}/></span>{money(value)}
           </div>)}
