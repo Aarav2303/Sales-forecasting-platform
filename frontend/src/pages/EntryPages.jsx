@@ -85,18 +85,15 @@ export function Login() {
         <label>Password <input name="password" type="password" autoComplete="current-password" maxLength={256} required/></label>
         {error && <p className="entry-error" role="alert">{error}</p>}
         <button className="entry-primary" type="submit" disabled={busy}>{busy?"Signing in…":"Continue to workspace →"}</button>
-        <p className="entry-divider">or</p>
-        <div style={{ display: "flex", justifyContent: "center" }}>
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={() => setError("Google sign-in failed. Please try again.")}
-          />
-        </div>
         {googleEnabled && (
           <>
-            <a className="entry-secondary" href={`${API_BASE}/auth/google/login`}>
-              Continue with Google (SSO)
-            </a>
+            <p className="entry-divider">or</p>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError("Google sign-in failed. Please try again.")}
+              />
+            </div>
             <small>Only authorized Google test accounts can create a new workspace.</small>
           </>
         )}

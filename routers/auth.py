@@ -611,13 +611,10 @@ def google_token_login(
     response: Response,
     db: Session = Depends(get_db),
 ):
-    """Verify a client-side Google ID token and issue a workspace-scoped session."""
-    client_id = (
-        os.getenv("GOOGLE_CLIENT_ID", "").strip()
-        or os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
-    )
-    if not client_id:
-        raise HTTPException(503, "Google sign-in is not configured on this backend.")
+    """Verify a client-side Google ID token using the same signup rules as OIDC."""
+    settings = _google_settings()
+    if settings is None or not google_oidc_enabled():
+        raise HTTPException(404, "Google sign-in is not configured.")
 
     try:
         from google.auth.transport import requests as google_requests
@@ -629,23 +626,15 @@ def google_token_login(
         idinfo = id_token.verify_oauth2_token(
             payload.credential,
             google_requests.Request(),
-            client_id,
+            settings.client_id,
         )
     except ValueError:
         raise HTTPException(401, "Invalid Google token.") from None
 
-    subject = idinfo.get("sub")
-    email = (idinfo.get("email") or "").strip().lower() or None
-    if not subject:
-        raise HTTPException(401, "Google identity validation failed.")
-
-    account, workspace = _get_or_create_workspace_account(
-        db,
-        provider="google",
-        provider_subject=subject,
-        email=email,
-    )
+    identity = _validated_google_claims(idinfo, settings)
+    account, workspace, enrollment = _provision_google_workspace(db, identity, settings)
     principal = _issue_session(response, request, account, workspace)
+    response.headers["X-SalesGenie-Enrollment"] = enrollment
     return AccountResponse(
         email=principal.email,
         provider=principal.provider,
