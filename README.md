@@ -140,7 +140,7 @@ Configure integrations only after the offline preview works. Use your own author
 | --- | --- |
 | Gemini | Set a private `GEMINI_API_KEY`, a model enabled for your account, and `GEMINI_OUTREACH_ENABLED=1`. Local preview requires explicit live-integration opt-in; outputs are labeled and editable, with fallbacks. |
 | HubSpot | Configure a private `HUBSPOT_ACCESS_TOKEN` and explicitly authorize the intended demo workspace for live preview. Contact import is distinct from CRM-sync simulation. Contact writes are disabled by default and require confirmation when enabled. |
-| Google sign-in | Optional, requires correctly configured OIDC client credentials, exact callback URI, secret and invited users. External signup remains off. Complete two-account isolation checks before wider rollout. |
+| Google sign-in | Optional, requires correctly configured Google client credentials, exact callback URI, secret and invited users. The browser button uses the same public client ID in `frontend/.env.local` (`VITE_GOOGLE_CLIENT_ID`); omit it to use the redirect flow. External signup remains off. Complete two-account isolation checks before wider rollout. |
 
 Read the [integration demo checklist](docs/demo-conversation-check.md) and [Google sign-in and workspace isolation guide](docs/google-workspace-local-check.md) before enabling external services. The global HubSpot webhook receiver is deliberately not mounted in the current workspace-scoped version; the activity feed is not proof of live webhook ingestion.
 
