@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
 import api from "../api/client";
 import { API_BASE } from "../api/baseUrl";
 import Navbar, { WorkspaceTopbar, usePipelineSource } from "../components/Navbar";
@@ -53,6 +54,29 @@ export function Login() {
       setBusy(false);
     }
   }
+  async function handleGoogleSuccess(credentialResponse) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.post(
+        "/auth/google",
+        { credential: credentialResponse.credential },
+        authOptions
+      );
+      navigate(destination, { replace: true });
+    } catch (err) {
+      const status = err?.response?.status;
+      setError(
+        status === 401
+          ? "Invalid Google token."
+          : status === 503
+          ? "Google sign-in is not configured on this backend."
+          : "Unable to sign in with Google right now."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return <div className="entry-page"><EntryHeader signIn/><main className="entry-wrap">
     <section className="entry-login">
       <div className="entry-login-intro"><span className="entry-kicker">SALES WORKSPACE</span><h1>Welcome back.</h1><p>Sign in to open the dashboard, sales predictions, and CRM tools.</p></div>
@@ -61,7 +85,21 @@ export function Login() {
         <label>Password <input name="password" type="password" autoComplete="current-password" maxLength={256} required/></label>
         {error && <p className="entry-error" role="alert">{error}</p>}
         <button className="entry-primary" type="submit" disabled={busy}>{busy?"Signing in…":"Continue to workspace →"}</button>
-        {googleEnabled&&<><p className="entry-divider">or</p><a className="entry-secondary" href={`${API_BASE}/auth/google/login`}>Continue with Google</a><small>Only authorized Google test accounts can create a new workspace.</small></>}
+        <p className="entry-divider">or</p>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError("Google sign-in failed. Please try again.")}
+          />
+        </div>
+        {googleEnabled && (
+          <>
+            <a className="entry-secondary" href={`${API_BASE}/auth/google/login`}>
+              Continue with Google (SSO)
+            </a>
+            <small>Only authorized Google test accounts can create a new workspace.</small>
+          </>
+        )}
       </form>
     </section>
   </main></div>;

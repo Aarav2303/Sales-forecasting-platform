@@ -51,6 +51,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class GoogleCredentialRequest(BaseModel):
+    credential: str = Field(min_length=1)
+
+
 class AccountResponse(BaseModel):
     email: EmailStr | None = None
     provider: str
@@ -598,3 +602,52 @@ def logout(
         response.delete_cookie(SESSION_COOKIE, path=path, httponly=True, secure=secure, samesite="strict")
         response.delete_cookie(CSRF_COOKIE, path=path, httponly=False, secure=secure, samesite="strict")
     response.headers["Cache-Control"] = "no-store"
+
+
+@router.post("/google", response_model=AccountResponse)
+def google_token_login(
+    payload: GoogleCredentialRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Verify a client-side Google ID token and issue a workspace-scoped session."""
+    client_id = (
+        os.getenv("GOOGLE_CLIENT_ID", "").strip()
+        or os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+    )
+    if not client_id:
+        raise HTTPException(503, "Google sign-in is not configured on this backend.")
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+    except ImportError:
+        raise HTTPException(503, "Google auth dependency is not installed.") from None
+
+    try:
+        idinfo = id_token.verify_oauth2_token(
+            payload.credential,
+            google_requests.Request(),
+            client_id,
+        )
+    except ValueError:
+        raise HTTPException(401, "Invalid Google token.") from None
+
+    subject = idinfo.get("sub")
+    email = (idinfo.get("email") or "").strip().lower() or None
+    if not subject:
+        raise HTTPException(401, "Google identity validation failed.")
+
+    account, workspace = _get_or_create_workspace_account(
+        db,
+        provider="google",
+        provider_subject=subject,
+        email=email,
+    )
+    principal = _issue_session(response, request, account, workspace)
+    return AccountResponse(
+        email=principal.email,
+        provider=principal.provider,
+        workspace_id=principal.workspace_id,
+    )
