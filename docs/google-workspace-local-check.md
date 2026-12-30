@@ -1,7 +1,6 @@
 # Google sign-in and workspace isolation: local check
 
-This guide uses an isolated local database copy. It does not migrate shared
-data, contact Google, HubSpot, or Gemini while you follow the database steps.
+This guide uses an isolated local database copy. It does not migrate shared data or contact HubSpot or Gemini. The live Google login check contacts Google; offline tests mock verification.
 
 ## Required private configuration
 
@@ -67,12 +66,13 @@ workspace membership in a reviewed administrative process (no UI exists yet).
 5. If the consent screen is in Testing, add each tester's Google account as a
    Google test user. This Google setting is separate from
    `GOOGLE_INVITED_EMAILS`; both must allow the tester.
-6. Copy the client ID and client secret only into private `.env` values. Do not
-   put them in source, a Vite variable, or Git.
+6. Copy the client ID and client secret into the private root `.env`. For the Google browser button, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_GOOGLE_CLIENT_ID` to the exact same **public** client ID as `GOOGLE_OAUTH_CLIENT_ID`. Set `VITE_API_URL=http://127.0.0.1:8000`. Never put a client secret, database credential or API key in any Vite variable or Git. Restart Vite after changing its environment. If the public Vite ID is omitted, the original redirect sign-in is shown instead (only one button). Keep the frontend origin exact, including port.
 
 ## Isolated local database only
 
-From `C:\workspace\sales-forecasting-presentation`, make a second copy of the
+For a fresh review checkout, create `.local` and use a new SQLite file (for example `.local/salesgenie-workspace-isolation.db`) with `SALESGENIE_LOCAL_PREVIEW=0`. Startup creates the tables. Do not copy the shared Neon URL or integration credentials. Old rows are not needed for the two-account check.
+
+If you specifically need to verify old rows on a copy, from `C:\workspace\sales-forecasting-presentation`, make a second copy of the
 already ignored local database before applying the migration once:
 
 ```cmd
@@ -87,7 +87,7 @@ so Google workspaces cannot read them.
 
 ## Local launch pair
 
-In one CMD window, after adding the private `.env` values:
+In one CMD window from the review checkout root, after adding the private `.env` values:
 
 ```cmd
 C:\workspace\sales-forecasting-jwt-venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -97,9 +97,9 @@ C:\workspace\sales-forecasting-jwt-venv\Scripts\python.exe -m uvicorn main:app -
 In a second CMD window:
 
 ```cmd
-cd /d C:\workspace\sales-forecasting-presentation\frontend
-set VITE_API_URL=http://127.0.0.1:8000
-npm run dev
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5179 --strictPort
 ```
 
 Open [http://127.0.0.1:5179/login](http://127.0.0.1:5179/login). The API is
@@ -127,7 +127,8 @@ if it is occupied, it fails rather than silently choosing another port.
 7. For a production configuration, set `APP_ENV=production`, HTTPS origins,
    and `SESSION_COOKIE_SECURE=1`; confirm `/auth/login` is unavailable and use
    Google sign-in only.
-8. Remove user A from `GOOGLE_INVITED_EMAILS`, restart only when you are ready,
+8. Sign out of each browser profile, confirm `/auth/me` now returns 401, and sign in again. Repeat sign-in must return the same workspace ID. An uninvited third test account should receive 403 with external signup off.
+9. Remove user A from `GOOGLE_INVITED_EMAILS`, restart only when you are ready,
    and confirm A can still repeat sign-in while a never-seen user cannot enroll.
    Do not use this as revocation; current membership remains authoritative.
 

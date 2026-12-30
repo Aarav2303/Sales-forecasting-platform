@@ -265,3 +265,34 @@ class WorkspaceIsolationTest(unittest.TestCase):
             email, password_hash = demo_credentials()
         self.assertEqual(email, "demo@example.test")
         self.assertTrue(PasswordHash.recommended().verify(password, password_hash))
+
+    def test_google_credential_endpoint_enforces_origin_and_enrollment(self):
+        settings = self._google_settings(invitations=("invited@gmail.com",))
+        origin = "http://127.0.0.1:5179"
+        claims = {
+            "iss": "https://accounts.google.com",
+            "aud": settings.client_id,
+            "exp": (datetime.now(timezone.utc) + timedelta(minutes=10)).timestamp(),
+            "sub": "new-google-user",
+            "email": "invited@gmail.com",
+            "email_verified": True,
+        }
+        with patch("routers.auth._google_settings", return_value=settings), \
+             patch("routers.auth.frontend_origin", return_value=origin), \
+             patch("google.oauth2.id_token.verify_oauth2_token", return_value=claims) as verify:
+            wrong_origin = self.client.post("/auth/google", headers={"Origin": "https://example.test"}, json={"credential": "test-token"})
+            self.assertEqual(wrong_origin.status_code, 403)
+            verify.assert_not_called()
+            claims["email"] = "not-invited@gmail.com"
+            denied = self.client.post("/auth/google", headers={"Origin": origin}, json={"credential": "test-token"})
+            self.assertEqual(denied.status_code, 403)
+            claims["email"] = "invited@gmail.com"
+            allowed = self.client.post("/auth/google", headers={"Origin": origin}, json={"credential": "test-token"})
+            self.assertEqual(allowed.status_code, 200, allowed.text)
+            self.assertIn(SESSION_COOKIE, allowed.cookies)
+            self.assertIn(CSRF_COOKIE, allowed.cookies)
+            self.assertEqual(allowed.headers["X-SalesGenie-Enrollment"], "enrolled")
+            repeat = self.client.post("/auth/google", headers={"Origin": origin}, json={"credential": "test-token"})
+            self.assertEqual(repeat.status_code, 200, repeat.text)
+            self.assertEqual(repeat.json()["workspace_id"], allowed.json()["workspace_id"])
+            self.assertEqual(repeat.headers["X-SalesGenie-Enrollment"], "repeat")
